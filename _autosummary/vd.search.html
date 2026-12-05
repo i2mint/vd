@@ -301,8 +301,9 @@ new pair, so its fast path is the build-time pair).</p>
 <p>A BM25 scorer backed by <a class="reference external" href="https://github.com/xhluca/bm25s">bm25s</a> (MIT).</p>
 <p>Called as <code class="docutils literal notranslate"><span class="pre">engine(query_tokens,</span> <span class="pre">limit=...,</span> <span class="pre">k1=...,</span> <span class="pre">b=...)</span> <span class="pre">-&gt;</span> <span class="pre">[(doc_idx,</span> <span class="pre">score)]</span></code>.
 bm25s computes every score at index time for one <code class="docutils literal notranslate"><span class="pre">(k1,</span> <span class="pre">b)</span></code>; this engine keeps the
-corpus tokens and builds an index per <code class="docutils literal notranslate"><span class="pre">(k1,</span> <span class="pre">b)</span></code> on first use (the last
-<a class="reference internal" href="#vd.search.Bm25sEngine.max_indexes" title="vd.search.Bm25sEngine.max_indexes"><code class="xref py py-attr docutils literal notranslate"><span class="pre">max_indexes</span></code></a> are kept), so callers can still vary them per query, as with
+corpus tokens and builds an index per <code class="docutils literal notranslate"><span class="pre">(k1,</span> <span class="pre">b)</span></code> on first use (the build-time
+pair is pinned; of the others the <a class="reference internal" href="#vd.search.Bm25sEngine.max_indexes" title="vd.search.Bm25sEngine.max_indexes"><code class="xref py py-attr docutils literal notranslate"><span class="pre">max_indexes</span></code></a> most recently used are
+kept), so callers can still vary them per query, as with
 the pure-Python engine, at the cost of one build per new pair.</p>
 <p>bm25s’s Lucene variant drops the constant <code class="docutils literal notranslate"><span class="pre">(k1</span> <span class="pre">+</span> <span class="pre">1)</span></code> from the numerator, so its
 scores are multiplied back by it: the result is vd’s own Okapi score (to float32
@@ -314,7 +315,7 @@ pure-Python engine. Picklable.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="vd.search.Bm25sEngine.max_indexes">
 <span class="sig-name descname"><span class="pre">max_indexes</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></span><a class="headerlink" href="#vd.search.Bm25sEngine.max_indexes" title="Link to this definition">#</a></dt>
-<dd><p>How many <code class="docutils literal notranslate"><span class="pre">(k1,</span> <span class="pre">b)</span></code> indexes to keep built.</p>
+<dd><p>How many <code class="docutils literal notranslate"><span class="pre">(k1,</span> <span class="pre">b)</span></code> indexes to keep built, the pinned build-time pair included.</p>
 </dd></dl>
 
 </dd></dl>
@@ -644,7 +645,7 @@ or the adapter’s fused score on the native path.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=8fa6aa5b"></script>
+      <script src="../_static/documentation_options.js?v=67bc0999"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

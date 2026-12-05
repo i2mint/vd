@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-05T20:02:56Z",
+  "built_at": "2026-12-05T20:07:28Z",
   "package": {
     "name": "vd",
-    "version": "0.2.37",
+    "version": "0.2.38",
     "display_name": "vd",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "84d7c0d0f1462958253683f21c529137b2bb0166",
-    "short_commit": "84d7c0d",
+    "commit": "e2b292f4e25da4b3025ffe574c697b553d44df82",
+    "short_commit": "e2b292f",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/vd",
-    "commit_url": "https://github.com/i2mint/vd/commit/84d7c0d0f1462958253683f21c529137b2bb0166",
+    "commit_url": "https://github.com/i2mint/vd/commit/e2b292f4e25da4b3025ffe574c697b553d44df82",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/vd",
-    "sha": "84d7c0d0f1462958253683f21c529137b2bb0166",
+    "sha": "e2b292f4e25da4b3025ffe574c697b553d44df82",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "47562877650",
-    "run_url": "https://github.com/i2mint/vd/actions/runs/47562877650",
+    "run_id": "47563350728",
+    "run_url": "https://github.com/i2mint/vd/actions/runs/47563350728",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -61,15 +61,13 @@
   "pypi": {
     "checked": true,
     "latest": "0.2.38",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/vd && cd vd\ngit checkout 84d7c0d0f1462958253683f21c529137b2bb0166\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/vd && cd vd\ngit checkout e2b292f4e25da4b3025ffe574c697b553d44df82\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.2.37) is behind the latest release on PyPI (0.2.38): `pip install vd` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

@@ -1,4 +1,4 @@
-> built 2026-12-05 20:02 UTC from 84d7c0d (master) · vd 0.2.37. Details: build_info.json
+> built 2026-12-05 20:07 UTC from e2b292f (master) · vd 0.2.38. Details: build_info.json
 
 # index.html.md
 
@@ -5347,8 +5347,9 @@ A BM25 scorer backed by [bm25s](https://github.com/xhluca/bm25s) (MIT).
 
 Called as `engine(query_tokens, limit=..., k1=..., b=...) -> [(doc_idx, score)]`.
 bm25s computes every score at index time for one `(k1, b)`; this engine keeps the
-corpus tokens and builds an index per `(k1, b)` on first use (the last
-[`max_indexes`](_autosummary/vd.search.html.md#vd.search.Bm25sEngine.max_indexes) are kept), so callers can still vary them per query, as with
+corpus tokens and builds an index per `(k1, b)` on first use (the build-time
+pair is pinned; of the others the [`max_indexes`](_autosummary/vd.search.html.md#vd.search.Bm25sEngine.max_indexes) most recently used are
+kept), so callers can still vary them per query, as with
 the pure-Python engine, at the cost of one build per new pair.
 
 bm25s’s Lucene variant drops the constant `(k1 + 1)` from the numerator, so its
@@ -5359,7 +5360,7 @@ pure-Python engine. Picklable.
 
 #### max_indexes *= 4*
 
-How many `(k1, b)` indexes to keep built.
+How many `(k1, b)` indexes to keep built, the pinned build-time pair included.
 
 ### vd.search.bm25_lexical_search(collection, query_text, , limit=10, filter=None, k1=1.5, b=0.75)
 
@@ -6221,18 +6222,16 @@ Egress: keep only the text. `>>> text_only({'text': 'hi'})` -> `'hi'`.
 
 # About this build
 
-This documentation was built on **2026-12-05 20:02 UTC** from commit <a href="https://github.com/i2mint/vd/commit/84d7c0d0f1462958253683f21c529137b2bb0166"><code>84d7c0d</code></a> on branch <code>master</code>, for **vd 0.2.37** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 20:07 UTC** from commit <a href="https://github.com/i2mint/vd/commit/e2b292f4e25da4b3025ffe574c697b553d44df82"><code>e2b292f</code></a> on branch <code>master</code>, for **vd 0.2.38** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.2.37) is behind the latest release on PyPI (0.2.38): `pip install vd` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/vd/commit/84d7c0d0f1462958253683f21c529137b2bb0166"><code>84d7c0d0f1462958253683f21c529137b2bb0166</code></a> |
+| Commit              | <a href="https://github.com/i2mint/vd/commit/e2b292f4e25da4b3025ffe574c697b553d44df82"><code>e2b292f4e25da4b3025ffe574c697b553d44df82</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -6243,9 +6242,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/vd</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/vd/actions/runs/47562877650">47562877650</a>            |
+| Run          | <a href="https://github.com/i2mint/vd/actions/runs/47563350728">47563350728</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>84d7c0d0f1462958253683f21c529137b2bb0166</code> (in the history of the built commit) |
+| Event commit | <code>e2b292f4e25da4b3025ffe574c697b553d44df82</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -6270,13 +6269,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/vd/0.2.38/">0.2.38</a>, newer than the documented version (0.2.37).
+Latest release: <a href="https://pypi.org/project/vd/0.2.38/">0.2.38</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/vd && cd vd
-git checkout 84d7c0d0f1462958253683f21c529137b2bb0166
+git checkout e2b292f4e25da4b3025ffe574c697b553d44df82
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

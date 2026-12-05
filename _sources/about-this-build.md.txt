@@ -5,19 +5,17 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-05 20:02 UTC** from commit <a href="https://github.com/i2mint/vd/commit/84d7c0d0f1462958253683f21c529137b2bb0166"><code>84d7c0d</code></a> on branch <code>master</code>, for **vd 0.2.37** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 20:07 UTC** from commit <a href="https://github.com/i2mint/vd/commit/e2b292f4e25da4b3025ffe574c697b553d44df82"><code>e2b292f</code></a> on branch <code>master</code>, for **vd 0.2.38** (from <code>pyproject.toml</code>).
 
-:::{warning}
-The documentation and the package may be misaligned:
-
-- The documented version (0.2.37) is behind the latest release on PyPI (0.2.38): `pip install vd` gives newer code than these docs describe.
+:::{note}
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/vd/commit/84d7c0d0f1462958253683f21c529137b2bb0166"><code>84d7c0d0f1462958253683f21c529137b2bb0166</code></a> |
+| Commit | <a href="https://github.com/i2mint/vd/commit/e2b292f4e25da4b3025ffe574c697b553d44df82"><code>e2b292f4e25da4b3025ffe574c697b553d44df82</code></a> |
 | Branch | <code>master</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,9 +26,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>i2mint/vd</code> |
-| Run | <a href="https://github.com/i2mint/vd/actions/runs/47562877650">47562877650</a> |
+| Run | <a href="https://github.com/i2mint/vd/actions/runs/47563350728">47563350728</a> |
 | Ref | <code>refs/heads/master</code> |
-| Event commit | <code>84d7c0d0f1462958253683f21c529137b2bb0166</code> (in the history of the built commit) |
+| Event commit | <code>e2b292f4e25da4b3025ffe574c697b553d44df82</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +53,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/vd/0.2.38/">0.2.38</a>, newer than the documented version (0.2.37).
+Latest release: <a href="https://pypi.org/project/vd/0.2.38/">0.2.38</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/vd && cd vd
-git checkout 84d7c0d0f1462958253683f21c529137b2bb0166
+git checkout e2b292f4e25da4b3025ffe574c697b553d44df82
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -111,8 +111,9 @@ A BM25 scorer backed by [bm25s](https://github.com/xhluca/bm25s) (MIT).
 
 Called as `engine(query_tokens, limit=..., k1=..., b=...) -> [(doc_idx, score)]`.
 bm25s computes every score at index time for one `(k1, b)`; this engine keeps the
-corpus tokens and builds an index per `(k1, b)` on first use (the last
-[`max_indexes`](#vd.search.Bm25sEngine.max_indexes) are kept), so callers can still vary them per query, as with
+corpus tokens and builds an index per `(k1, b)` on first use (the build-time
+pair is pinned; of the others the [`max_indexes`](#vd.search.Bm25sEngine.max_indexes) most recently used are
+kept), so callers can still vary them per query, as with
 the pure-Python engine, at the cost of one build per new pair.
 
 bm25s’s Lucene variant drops the constant `(k1 + 1)` from the numerator, so its
@@ -123,7 +124,7 @@ pure-Python engine. Picklable.
 
 #### max_indexes *= 4*
 
-How many `(k1, b)` indexes to keep built.
+How many `(k1, b)` indexes to keep built, the pinned build-time pair included.
 
 ### vd.search.bm25_lexical_search(collection, query_text, , limit=10, filter=None, k1=1.5, b=0.75)
 
