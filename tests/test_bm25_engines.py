@@ -50,7 +50,9 @@ needs_bm25s = pytest.mark.skipif(
 
 
 @needs_bm25s
-@pytest.mark.parametrize("query", ["w0 w1", "w3 w50 w200", "w0 w0 w7", "w299 w298", "zzz"])
+@pytest.mark.parametrize(
+    "query", ["w0 w1", "w3 w50 w200", "w0 w0 w7", "w299 w298", "zzz"]
+)
 def test_bm25s_gives_the_same_ranking_and_scores(query):
     docs = _corpus()
     py, fast = BM25Index(docs), BM25Index(docs, engine="bm25s")
@@ -65,7 +67,9 @@ def test_bm25s_gives_the_same_ranking_and_scores(query):
 def test_bm25s_keeps_ties_in_document_order():
     docs = {k: _Doc("same words here") for k in ("c", "a", "b")}
     assert [r["id"] for r in BM25Index(docs, engine="bm25s").search("words")] == [
-        "c", "a", "b"
+        "c",
+        "a",
+        "b",
     ]
 
 
@@ -111,3 +115,39 @@ def test_bm25s_respects_the_build_filter():
     index = BM25Index(c, filter={"k": 2}, engine="bm25s")
     assert [r["id"] for r in index.search("red")] == ["b"]
     assert set(BM25_ENGINES) == {"python", "bm25s"}
+
+
+@needs_bm25s
+def test_bm25s_keeps_the_build_time_pair_and_evicts_least_recently_used():
+    """#67: queries with other k1 values must not evict the fast default pair."""
+    import pickle
+
+    import bm25s
+
+    index = BM25Index(_corpus(n=50), engine="bm25s")
+    engine = index._engine
+    default = (index.k1, index.b)
+    for k1 in (0.5, 0.7, 0.9, 1.1, 1.3):
+        index.search("w0 w1", k1=k1)
+        assert default in engine._indexes
+        assert len(engine._indexes) <= engine.max_indexes
+    # the most recently used other pairs survive, the oldest do not
+    assert (1.3, index.b) in engine._indexes and (0.5, index.b) not in engine._indexes
+    # a default query after all that does not rebuild
+    builds = []
+    original = bm25s.BM25.index
+    bm25s.BM25.index = lambda self, *a, **kw: (
+        builds.append(1),
+        original(self, *a, **kw),
+    )[1]
+    try:
+        index.search("w0 w1")
+    finally:
+        bm25s.BM25.index = original
+    assert builds == []
+    # the pin survives pickling (indexes are rebuilt, the default stays pinned)
+    again = pickle.loads(pickle.dumps(index))
+    again.search("w0 w1")  # rebuilds the default pair on first use
+    for k1 in (0.5, 0.7, 0.9, 1.1, 1.3):
+        again.search("w0 w1", k1=k1)
+    assert default in again._engine._indexes
