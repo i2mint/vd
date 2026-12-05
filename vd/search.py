@@ -554,8 +554,9 @@ class Bm25sEngine:
 
     Called as ``engine(query_tokens, limit=..., k1=..., b=...) -> [(doc_idx, score)]``.
     bm25s computes every score at index time for one ``(k1, b)``; this engine keeps the
-    corpus tokens and builds an index per ``(k1, b)`` on first use (the last
-    :attr:`max_indexes` are kept), so callers can still vary them per query, as with
+    corpus tokens and builds an index per ``(k1, b)`` on first use (the build-time
+    pair is pinned; of the others the :attr:`max_indexes` most recently used are
+    kept), so callers can still vary them per query, as with
     the pure-Python engine, at the cost of one build per new pair.
 
     bm25s's Lucene variant drops the constant ``(k1 + 1)`` from the numerator, so its
@@ -565,8 +566,9 @@ class Bm25sEngine:
     pure-Python engine. Picklable.
     """
 
-    #: How many ``(k1, b)`` indexes to keep built.
+    #: How many ``(k1, b)`` indexes to keep built, the pinned build-time pair included.
     max_indexes = 4
+    _pinned = None  # pickles from before the pin carry none
 
     def __init__(self, corpus_tokens: list[list[str]], *, k1: float, b: float):
         try:
@@ -578,12 +580,15 @@ class Bm25sEngine:
         if any(not isinstance(t, str) for doc in corpus_tokens for t in doc):
             raise TypeError("the bm25s engine needs a tokenizer that returns strings")
         self._corpus_tokens = corpus_tokens
-        self._indexes: dict = {}
+        self._indexes: dict = {}  # least recently used first
+        self._pinned = (k1, b)  # the fast default path is never evicted
         self._index(k1, b)  # build the default pair now, so errors surface at build
 
     def _index(self, k1: float, b: float):
         key = (k1, b)
-        if key not in self._indexes:
+        if key in self._indexes:
+            self._indexes[key] = self._indexes.pop(key)  # now most recently used
+        else:
             import bm25s
 
             retriever = bm25s.BM25(k1=k1, b=b, method="lucene")
@@ -591,8 +596,11 @@ class Bm25sEngine:
             retriever.index(
                 self._corpus_tokens, show_progress=False, create_empty_token=False
             )
-            if len(self._indexes) >= self.max_indexes:
-                self._indexes.pop(next(iter(self._indexes)))
+            while len(self._indexes) >= self.max_indexes:
+                victim = next((k for k in self._indexes if k != self._pinned), None)
+                if victim is None:
+                    break
+                del self._indexes[victim]
             self._indexes[key] = retriever
         return self._indexes[key]
 
@@ -617,7 +625,11 @@ class Bm25sEngine:
         return [(int(i), float(scores[i]) * scale) for i in order]
 
     def __getstate__(self):  # bm25s indexes are rebuilt on demand after unpickling
-        return {"_corpus_tokens": self._corpus_tokens, "_indexes": {}}
+        return {
+            "_corpus_tokens": self._corpus_tokens,
+            "_indexes": {},
+            "_pinned": self._pinned,
+        }
 
 
 #: The scoring engines :class:`BM25Index` can build: name -> ``(corpus_tokens, *,
