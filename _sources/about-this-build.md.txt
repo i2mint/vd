@@ -5,17 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-11-26 16:37 UTC** from commit <a href="https://github.com/i2mint/vd/commit/438b4936210091525dde85bfbc7da4224fb853c5"><code>438b493</code></a> on branch <code>master</code>, for **vd 0.2.36** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 20:02 UTC** from commit <a href="https://github.com/i2mint/vd/commit/84d7c0d0f1462958253683f21c529137b2bb0166"><code>84d7c0d</code></a> on branch <code>master</code>, for **vd 0.2.37** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.2.37) is behind the latest release on PyPI (0.2.38): `pip install vd` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/vd/commit/438b4936210091525dde85bfbc7da4224fb853c5"><code>438b4936210091525dde85bfbc7da4224fb853c5</code></a> |
+| Commit | <a href="https://github.com/i2mint/vd/commit/84d7c0d0f1462958253683f21c529137b2bb0166"><code>84d7c0d0f1462958253683f21c529137b2bb0166</code></a> |
 | Branch | <code>master</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,15 +28,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>i2mint/vd</code> |
-| Run | <a href="https://github.com/i2mint/vd/actions/runs/45860186956">45860186956</a> |
+| Run | <a href="https://github.com/i2mint/vd/actions/runs/47562877650">47562877650</a> |
 | Ref | <code>refs/heads/master</code> |
-| Event commit | <code>438b4936210091525dde85bfbc7da4224fb853c5</code> (in the history of the built commit) |
+| Event commit | <code>84d7c0d0f1462958253683f21c529137b2bb0166</code> (in the history of the built commit) |
 
 ## Tools
 
 | | |
 |---|---|
-| epythet | 0.2.25 |
+| epythet | 0.2.26 |
 | Sphinx | 9.1.1 |
 | docutils | 0.22.4 |
 | Python | 3.12.16 |
@@ -53,14 +55,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/vd/0.2.36/">0.2.36</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/vd/0.2.38/">0.2.38</a>, newer than the documented version (0.2.37).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/vd && cd vd
-git checkout 438b4936210091525dde85bfbc7da4224fb853c5
-pip install "epythet==0.2.25"
+git checkout 84d7c0d0f1462958253683f21c529137b2bb0166
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

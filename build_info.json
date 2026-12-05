@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-11-26T16:37:08Z",
+  "built_at": "2026-12-05T20:02:56Z",
   "package": {
     "name": "vd",
-    "version": "0.2.36",
+    "version": "0.2.37",
     "display_name": "vd",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "438b4936210091525dde85bfbc7da4224fb853c5",
-    "short_commit": "438b493",
+    "commit": "84d7c0d0f1462958253683f21c529137b2bb0166",
+    "short_commit": "84d7c0d",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/vd",
-    "commit_url": "https://github.com/i2mint/vd/commit/438b4936210091525dde85bfbc7da4224fb853c5",
+    "commit_url": "https://github.com/i2mint/vd/commit/84d7c0d0f1462958253683f21c529137b2bb0166",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/vd",
-    "sha": "438b4936210091525dde85bfbc7da4224fb853c5",
+    "sha": "84d7c0d0f1462958253683f21c529137b2bb0166",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "45860186956",
-    "run_url": "https://github.com/i2mint/vd/actions/runs/45860186956",
+    "run_id": "47562877650",
+    "run_url": "https://github.com/i2mint/vd/actions/runs/47562877650",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.25",
+    "epythet": "0.2.26",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.2.36",
-    "relation": "same",
+    "latest": "0.2.38",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/vd && cd vd\ngit checkout 438b4936210091525dde85bfbc7da4224fb853c5\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/vd && cd vd\ngit checkout 84d7c0d0f1462958253683f21c529137b2bb0166\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.2.37) is behind the latest release on PyPI (0.2.38): `pip install vd` gives newer code than these docs describe."
+    ]
   }
 }
