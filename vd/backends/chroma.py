@@ -428,6 +428,8 @@ class NativeAsyncChromaClient(AsyncAbstractClient):
     ):
         super().__init__(embedder=embedder, **config)
         self._client = client
+        self._loop_key = _register_on_running_loop()
+        self._closed = False
 
     def _wrap(self, chroma_collection, metric: str) -> NativeAsyncChromaCollection:
         return NativeAsyncChromaCollection(
@@ -479,8 +481,42 @@ class NativeAsyncChromaClient(AsyncAbstractClient):
         context manager. Without this, every ``asyncio.run`` that connects leaves a
         client and its open socket behind. A later request on the same loop simply
         opens a fresh pool.
+
+        The pool is shared by every async Chroma client on the loop, so it is closed
+        only when the last open vd client of that loop closes (#74). Closing twice is
+        harmless.
         """
+        if self._closed:
+            return
+        self._closed = True
+        key = self._loop_key
+        if key is not None and not _unregister_from_loop(key):
+            return  # another vd client on this loop is still using the pool
         await _release_async_http_pool(self._client)
+
+
+# Open vd async Chroma clients per event loop (keyed by ``hash(loop)``, like
+# chromadb's pool), so ``close()`` knows whether it is the last one.
+_OPEN_CLIENTS_PER_LOOP: dict[int, int] = {}
+
+
+def _register_on_running_loop() -> Optional[int]:
+    try:
+        key = hash(asyncio.get_running_loop())
+    except RuntimeError:  # built outside a loop: nothing to share yet
+        return None
+    _OPEN_CLIENTS_PER_LOOP[key] = _OPEN_CLIENTS_PER_LOOP.get(key, 0) + 1
+    return key
+
+
+def _unregister_from_loop(key: int) -> bool:
+    """Drop one client of loop ``key``; True when it was the last one."""
+    left = _OPEN_CLIENTS_PER_LOOP.get(key, 1) - 1
+    if left > 0:
+        _OPEN_CLIENTS_PER_LOOP[key] = left
+        return False
+    _OPEN_CLIENTS_PER_LOOP.pop(key, None)
+    return True
 
 
 async def _release_async_http_pool(client) -> None:

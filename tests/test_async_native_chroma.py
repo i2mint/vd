@@ -180,3 +180,27 @@ async def test_close_only_touches_the_current_loop_and_tolerates_other_internals
     await NativeAsyncChromaClient(
         SimpleNamespace(_server=SimpleNamespace(_clients=None))
     ).close()
+
+
+async def test_close_keeps_the_shared_pool_until_the_last_client_on_the_loop_closes():
+    """Regression for #74: the pool is shared by every client on a loop."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from vd.backends.chroma import NativeAsyncChromaClient
+
+    shared = _FakeHttpClient()
+    pools = {hash(asyncio.get_running_loop()): shared}
+
+    def make():  # chromadb's AsyncFastAPI._clients is one class-level dict
+        return NativeAsyncChromaClient(
+            SimpleNamespace(_server=SimpleNamespace(_clients=pools))
+        )
+
+    a, b = make(), make()
+    await a.close()
+    assert not shared.closed and pools  # b is still using it
+    await a.close()  # idempotent: must not count twice
+    assert not shared.closed
+    await b.close()
+    assert shared.closed and not pools
