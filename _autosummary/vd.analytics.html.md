@@ -47,7 +47,7 @@ Compute comprehensive statistics for a collection.
 1
 ```
 
-### vd.analytics.find_duplicates(collection, , threshold=0.95, method='cosine')
+### vd.analytics.find_duplicates(collection, `*`, threshold=0.95, method='cosine')
 
 Find near-duplicate documents in a collection.
 
@@ -73,7 +73,7 @@ Find near-duplicate documents in a collection.
 True
 ```
 
-### vd.analytics.find_outliers(collection, , n_neighbors=5, threshold=0.3)
+### vd.analytics.find_outliers(collection, `*`, n_neighbors=5, threshold=0.3)
 
 Find outlier documents (those dissimilar to their neighbors).
 
@@ -96,7 +96,7 @@ Find outlier documents (those dissimilar to their neighbors).
 >>> outliers = vd.find_outliers(docs)
 ```
 
-### vd.analytics.metadata_distribution(collection, field, , top_n=None)
+### vd.analytics.metadata_distribution(collection, field, `*`, top_n=None)
 
 Get the distribution of values for a metadata field.
 
@@ -123,7 +123,7 @@ Get the distribution of values for a metadata field.
 {'A': 2, 'B': 1}
 ```
 
-### vd.analytics.sample_collection(collection, n, , method='random', seed=None)
+### vd.analytics.sample_collection(collection, n, `*`, method='random', seed=None)
 
 Sample document IDs from a collection.
 

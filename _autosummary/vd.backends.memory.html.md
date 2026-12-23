@@ -14,7 +14,7 @@ tests, notebooks, and corpora small enough that an ANN index is overkill.
 |----------------------------------------------------------------------------------------------|-------------------------------------------------------------|
 | [`MemoryCollection`](#vd.backends.memory.MemoryCollection)(name, \*[, embedder, ...]) | A collection backed by an in-process `dict[str, Document]`. |
 
-### *class* vd.backends.memory.MemoryClient(, embedder=None, \*\*config)
+### *class* vd.backends.memory.MemoryClient(`*`, embedder=None, \*\*config)
 
 Bases: [`AbstractClient`](vd.base.html.md#vd.base.AbstractClient)
 
@@ -36,7 +36,7 @@ In-memory vector database client.
 
 The registry name of this backend (e.g. `"chroma"`). Adapters set it.
 
-#### create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Create a new collection.
 
@@ -74,7 +74,7 @@ Iterate collection names.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* vd.backends.memory.MemoryCollection(name, , embedder=None, dimension=None, metric='cosine')
+### *class* vd.backends.memory.MemoryCollection(name, `*`, embedder=None, dimension=None, metric='cosine')
 
 Bases: [`AbstractCollection`](vd.base.html.md#vd.base.AbstractCollection)
 

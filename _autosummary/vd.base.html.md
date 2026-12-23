@@ -57,7 +57,7 @@ text forms raise [`EmbeddingRequiredError`](#vd.base.EmbeddingRequiredError), an
 | [`UnsupportedFilterError`](#vd.base.UnsupportedFilterError)     | Raised when a metadata filter uses an operator a backend cannot honor. |
 | [`VdError`](#vd.base.VdError)                    | Base class for every error `vd` raises on its own behalf.              |
 
-### *class* vd.base.AbstractClient(, embedder=None, \*\*config)
+### *class* vd.base.AbstractClient(`*`, embedder=None, \*\*config)
 
 Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
 
@@ -94,7 +94,7 @@ Release backend resources. Default no-op; adapters override as needed.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### *abstractmethod* create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### *abstractmethod* create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Create a new collection.
 
@@ -125,7 +125,7 @@ Return an existing collection; raise `KeyError` if absent.
 * **Return type:**
   [`Collection`](#vd.base.Collection)
 
-#### get_or_create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### get_or_create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Return the collection `name`, creating it if it does not exist.
 
@@ -190,7 +190,7 @@ everything users see is provided here, once, uniformly:
 `native` (property)
 : The raw backend collection handle (escape hatch).
 
-#### add_documents(documents, , batch_size=100)
+#### add_documents(documents, `*`, batch_size=100)
 
 Add many documents, embedding and writing them in batches.
 
@@ -209,7 +209,7 @@ Use it to reach backend-specific features the facade does not expose,
 rather than circumventing `vd`. Returns `None` if the adapter has
 no distinct native object.
 
-#### search(query, , limit=10, filter=None, egress=None, \*\*kwargs)
+#### search(query, `*`, limit=10, filter=None, egress=None, \*\*kwargs)
 
 Return the `limit` documents most similar to `query`.
 
@@ -297,7 +297,7 @@ Collections are created explicitly (so create-time parameters such as
 `dimension` and `metric` can be supplied) and fetched either by
 [`get_collection()`](#vd.base.Client.get_collection) or by mapping access `client[name]`.
 
-#### create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Create a new collection; raise `ValueError` if it exists.
 
@@ -335,7 +335,7 @@ The mapping half is storage; [`search()`](#vd.base.Collection.search) is the sin
 extension. This minimal surface is everything `vd`’s tooling depends on.
 Batch insertion is an *optional* capability — see [`SupportsBatch`](#vd.base.SupportsBatch).
 
-#### search(query, , limit=10, filter=None, egress=None, \*\*kwargs)
+#### search(query, `*`, limit=10, filter=None, egress=None, \*\*kwargs)
 
 Return the `limit` documents most similar to `query`.
 

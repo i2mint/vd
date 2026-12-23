@@ -31,7 +31,7 @@ data file, not here.
 | [`register_backend`](#vd.util.register_backend)(name)                             | Class decorator: register an adapter [`Client`](vd.base.html.md#vd.base.Client) under `name`.     |
 | [`text_only`](#vd.util.text_only)(result)                                  | Egress: keep only the text.                                                                                                   |
 
-### vd.util.connect(backend, , embedder=None, \*\*backend_kwargs)
+### vd.util.connect(backend, `*`, embedder=None, \*\*backend_kwargs)
 
 Connect to a vector database backend and return its [`Client`](vd.base.html.md#vd.base.Client).
 
@@ -147,7 +147,7 @@ Component-wise mean of a non-empty iterable of equal-length vectors.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### vd.util.normalize_document_input(doc_input, , auto_id=True)
+### vd.util.normalize_document_input(doc_input, `*`, auto_id=True)
 
 Normalize a flexible document input to a [`Document`](vd.base.html.md#vd.base.Document).
 

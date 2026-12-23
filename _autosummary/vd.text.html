@@ -215,7 +215,9 @@ vector databases.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>text</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Text to chunk</p></li>
 <li><p><strong>chunk_size</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span>) – Target size of each chunk (in characters or tokens depending on strategy)</p></li>
-<li><p><strong>overlap</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span>) – Number of characters/tokens to overlap between chunks</p></li>
+<li><p><strong>overlap</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span>) – Number of characters/tokens to overlap between chunks. Must be smaller than
+<code class="docutils literal notranslate"><span class="pre">chunk_size</span></code> where chunks are cut by size (words, or chars without
+<code class="docutils literal notranslate"><span class="pre">preserve_sentences</span></code>)</p></li>
 <li><p><strong>strategy</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – <p>Chunking strategy:</p>
 <ul>
 <li><p>’chars’: Character-based chunking</p></li>
@@ -404,7 +406,7 @@ vector databases.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=67bc0999"></script>
+      <script src="../_static/documentation_options.js?v=c3c48d80"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

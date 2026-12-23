@@ -77,7 +77,7 @@ collection across process restarts).
 
 The wrapped underlying collection.
 
-#### query_window(start=None, end=None, , filt=None)
+#### query_window(start=None, end=None, `*`, filt=None)
 
 Yield documents with `start <= ts < end`, in chronological order.
 
@@ -95,7 +95,7 @@ Force-rebuild the in-memory time index from the underlying collection.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### search_window(query, , start=None, end=None, limit=10, filt=None, \*\*kwargs)
+#### search_window(query, `*`, start=None, end=None, limit=10, filt=None, \*\*kwargs)
 
 Semantic search restricted to a time window.
 

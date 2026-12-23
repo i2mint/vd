@@ -15,7 +15,7 @@ vector databases.
 | [`normalize_whitespace`](#vd.text.normalize_whitespace)(text)                       | Normalize whitespace in text.                         |
 | [`truncate_text`](#vd.text.truncate_text)(text, max_length, \*[, suffix])    | Truncate text to maximum length.                      |
 
-### vd.text.chunk_documents(documents, chunk_size=500, , overlap=50, strategy='chars', id_template='{doc_id}_chunk_{chunk_num}', preserve_metadata=True)
+### vd.text.chunk_documents(documents, chunk_size=500, `*`, overlap=50, strategy='chars', id_template='{doc_id}_chunk_{chunk_num}', preserve_metadata=True)
 
 Chunk multiple documents while preserving metadata.
 
@@ -40,14 +40,16 @@ Chunk multiple documents while preserving metadata.
 True
 ```
 
-### vd.text.chunk_text(text, chunk_size=500, , overlap=50, strategy='chars', preserve_sentences=True)
+### vd.text.chunk_text(text, chunk_size=500, `*`, overlap=50, strategy='chars', preserve_sentences=True)
 
 Chunk text into smaller pieces.
 
 * **Parameters:**
   * **text** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Text to chunk
   * **chunk_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Target size of each chunk (in characters or tokens depending on strategy)
-  * **overlap** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of characters/tokens to overlap between chunks
+  * **overlap** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of characters/tokens to overlap between chunks. Must be smaller than
+    `chunk_size` where chunks are cut by size (words, or chars without
+    `preserve_sentences`)
   * **strategy** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – 
 
     Chunking strategy:
@@ -76,7 +78,7 @@ True
 3
 ```
 
-### vd.text.clean_text(text, , lowercase=False, remove_extra_whitespace=True, remove_urls=False, remove_emails=False, remove_numbers=False, remove_punctuation=False)
+### vd.text.clean_text(text, `*`, lowercase=False, remove_extra_whitespace=True, remove_urls=False, remove_emails=False, remove_numbers=False, remove_punctuation=False)
 
 Clean and normalize text.
 
@@ -103,7 +105,7 @@ Clean and normalize text.
 'hello world visit httpsexamplecom'
 ```
 
-### vd.text.extract_metadata(text, , extract_title=True, extract_length=True, extract_word_count=True, extract_language=False)
+### vd.text.extract_metadata(text, `*`, extract_title=True, extract_length=True, extract_word_count=True, extract_language=False)
 
 Extract metadata from text.
 
@@ -149,7 +151,7 @@ Replaces tabs, multiple spaces, and multiple newlines with single versions.
 'Hello World \nTest'
 ```
 
-### vd.text.truncate_text(text, max_length, , suffix='...')
+### vd.text.truncate_text(text, max_length, `*`, suffix='...')
 
 Truncate text to maximum length.
 

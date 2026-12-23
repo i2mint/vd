@@ -17,7 +17,7 @@ and import data from different sources.
 | [`import_from_json`](#vd.io.import_from_json)(collection, input_path, \*)       | Import documents from JSON format into a collection.              |
 | [`import_from_jsonl`](#vd.io.import_from_jsonl)(collection, input_path, \*)      | Import documents from JSONL format into a collection.             |
 
-### vd.io.export_collection(collection, output_path, , format='jsonl', \*\*kwargs)
+### vd.io.export_collection(collection, output_path, `*`, format='jsonl', \*\*kwargs)
 
 Export a collection to a file in the specified format.
 
@@ -40,7 +40,7 @@ Export a collection to a file in the specified format.
 >>> vd.export_collection(docs, 'backup.jsonl')
 ```
 
-### vd.io.export_to_directory(collection, output_dir, , include_vectors=True)
+### vd.io.export_to_directory(collection, output_dir, `*`, include_vectors=True)
 
 Export collection as a directory with one JSON file per document.
 
@@ -55,7 +55,7 @@ Useful for version control and easy browsing.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### vd.io.export_to_json(collection, output_path, , include_vectors=True, indent=2)
+### vd.io.export_to_json(collection, output_path, `*`, include_vectors=True, indent=2)
 
 Export a collection to JSON format.
 
@@ -71,7 +71,7 @@ Creates a JSON array of all documents.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### vd.io.export_to_jsonl(collection, output_path, , include_vectors=True)
+### vd.io.export_to_jsonl(collection, output_path, `*`, include_vectors=True)
 
 Export a collection to JSONL (JSON Lines) format.
 
@@ -97,7 +97,7 @@ Each line is a JSON object representing a document.
 1
 ```
 
-### vd.io.import_collection(collection, input_path, , format=None, \*\*kwargs)
+### vd.io.import_collection(collection, input_path, `*`, format=None, \*\*kwargs)
 
 Import documents into a collection from a file.
 
@@ -121,7 +121,7 @@ Import documents into a collection from a file.
 >>> vd.import_collection(docs, 'backup.jsonl')
 ```
 
-### vd.io.import_from_directory(collection, input_dir, , batch_size=100, skip_existing=False, pattern='\*.json')
+### vd.io.import_from_directory(collection, input_dir, `*`, batch_size=100, skip_existing=False, pattern='\*.json')
 
 Import documents from a directory of JSON files.
 
@@ -136,7 +136,7 @@ Import documents from a directory of JSON files.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### vd.io.import_from_json(collection, input_path, , batch_size=100, skip_existing=False)
+### vd.io.import_from_json(collection, input_path, `*`, batch_size=100, skip_existing=False)
 
 Import documents from JSON format into a collection.
 
@@ -150,7 +150,7 @@ Import documents from JSON format into a collection.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### vd.io.import_from_jsonl(collection, input_path, , batch_size=100, skip_existing=False)
+### vd.io.import_from_jsonl(collection, input_path, `*`, batch_size=100, skip_existing=False)
 
 Import documents from JSONL format into a collection.
 

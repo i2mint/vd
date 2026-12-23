@@ -328,8 +328,8 @@ pure-Python engine. Picklable.</p>
 query against it. Used as the default lexical side of <a class="reference internal" href="#vd.search.hybrid_search" title="vd.search.hybrid_search"><code class="xref py py-func docutils literal notranslate"><span class="pre">hybrid_search()</span></code></a>
 when a collection does not implement <code class="xref py py-class docutils literal notranslate"><span class="pre">SupportsHybrid</span></code>.</p>
 <p>Cost is <strong>O(N)</strong> in the collection size — fine for prototypes and
-collections up to ~100k documents. **For repeated queries over the same
-collection, build a** <a class="reference internal" href="#vd.search.BM25Index" title="vd.search.BM25Index"><code class="xref py py-class docutils literal notranslate"><span class="pre">BM25Index</span></code></a> <strong>once and call</strong>
+collections up to ~100k documents. <strong>For repeated queries over the same
+collection, build a</strong> <a class="reference internal" href="#vd.search.BM25Index" title="vd.search.BM25Index"><code class="xref py py-class docutils literal notranslate"><span class="pre">BM25Index</span></code></a> <strong>once and call</strong>
 <a class="reference internal" href="#vd.search.BM25Index.search" title="vd.search.BM25Index.search"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BM25Index.search()</span></code></a> <strong>per query</strong> instead of calling this function in a
 loop — the term statistics are then computed once rather than on every call.
 For larger workloads, switch to a backend with native hybrid search
@@ -407,8 +407,8 @@ score and are filtered out of the result.</p></li>
 <p>Dispatches to the collection’s native <code class="docutils literal notranslate"><span class="pre">hybrid_search</span></code> when it implements
 <a class="reference internal" href="vd.html#vd.SupportsHybrid" title="vd.SupportsHybrid"><code class="xref py py-class docutils literal notranslate"><span class="pre">SupportsHybrid</span></code></a> (efficient, server-side). Otherwise fuses the
 collection’s own dense <a class="reference internal" href="vd.html#vd.Collection.search" title="vd.Collection.search"><code class="xref py py-meth docutils literal notranslate"><span class="pre">search()</span></code></a> with a client-side
-lexical scan (default: <a class="reference internal" href="#vd.search.bm25_lexical_search" title="vd.search.bm25_lexical_search"><code class="xref py py-func docutils literal notranslate"><span class="pre">bm25_lexical_search()</span></code></a>) via **Reciprocal Rank
-Fusion**.</p>
+lexical scan (default: <a class="reference internal" href="#vd.search.bm25_lexical_search" title="vd.search.bm25_lexical_search"><code class="xref py py-func docutils literal notranslate"><span class="pre">bm25_lexical_search()</span></code></a>) via <strong>Reciprocal Rank
+Fusion</strong>.</p>
 <p>The portable contract is RRF. Backend-specific knobs (weighted blend
 <code class="docutils literal notranslate"><span class="pre">alpha</span></code>, fusion-type variants, native ranker choices) are accepted via
 <code class="docutils literal notranslate"><span class="pre">**kwargs</span></code> and forwarded to the adapter when it has a native
@@ -645,7 +645,7 @@ or the adapter’s fused score on the native path.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=67bc0999"></script>
+      <script src="../_static/documentation_options.js?v=c3c48d80"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

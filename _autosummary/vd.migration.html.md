@@ -12,7 +12,7 @@ backends while preserving all data, metadata, and embeddings.
 | [`migrate_client`](#vd.migration.migrate_client)(source_client, target_client, \*)  | Migrate all (or selected) collections from one client to another. |
 | [`migrate_collection`](#vd.migration.migrate_collection)(source_collection, ...[, ...]) | Migrate a collection from one backend to another.                 |
 
-### vd.migration.copy_collection(source, target, , batch_size=100, preserve_vectors=True)
+### vd.migration.copy_collection(source, target, `*`, batch_size=100, preserve_vectors=True)
 
 Copy a collection with flexible source/target specification.
 
@@ -37,7 +37,7 @@ Copy a collection with flexible source/target specification.
 ... )
 ```
 
-### vd.migration.migrate_client(source_client, target_client, , collection_names=None, batch_size=100, preserve_vectors=True, progress_callback=None)
+### vd.migration.migrate_client(source_client, target_client, `*`, collection_names=None, batch_size=100, preserve_vectors=True, progress_callback=None)
 
 Migrate all (or selected) collections from one client to another.
 
@@ -62,7 +62,7 @@ Migrate all (or selected) collections from one client to another.
 >>> stats = vd.migrate_client(source, target)
 ```
 
-### vd.migration.migrate_collection(source_collection, target_collection, , batch_size=100, preserve_vectors=True, progress_callback=None, skip_existing=False)
+### vd.migration.migrate_collection(source_collection, target_collection, `*`, batch_size=100, preserve_vectors=True, progress_callback=None, skip_existing=False)
 
 Migrate a collection from one backend to another.
 

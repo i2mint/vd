@@ -44,7 +44,7 @@ is a Python keyword.
 | [`AsyncAbstractClient`](#vd.asynchronous.AsyncAbstractClient)(\*[, embedder])       | Base class for **native** async clients (the async sibling of [`vd.AbstractClient`](vd.html.md#vd.AbstractClient)).                                                                                                                                                                        |
 | [`SupportsHybrid`](#vd.asynchronous.SupportsHybrid)(\*args, \*\*kwargs)        | A collection that supports native hybrid (dense + lexical) search.                                                                                                                                                                                                                                                          |
 
-### *class* vd.asynchronous.AsyncAbstractClient(, embedder=None, \*\*config)
+### *class* vd.asynchronous.AsyncAbstractClient(`*`, embedder=None, \*\*config)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -77,7 +77,7 @@ Release backend resources (closes the raw client if it can).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### *abstractmethod async* create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### *abstractmethod async* create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Create a new collection; raise `ValueError` if it exists.
 
@@ -98,7 +98,7 @@ Return an existing collection; raise `KeyError` if absent.
 * **Return type:**
   [`AsyncAbstractCollection`](#vd.asynchronous.AsyncAbstractCollection)
 
-#### *async* get_or_create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### *async* get_or_create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Return collection `name`, creating it if missing.
 
@@ -148,7 +148,7 @@ and `egress` handling as the sync base (both share one policy mixin).
 `async _query(vector, *, limit, filter, **kwargs) -> list[SearchResult]`
 : Raw nearest-neighbor search; `filter` is the canonical AST.
 
-#### *async* add_documents(documents, , batch_size=100)
+#### *async* add_documents(documents, `*`, batch_size=100)
 
 Batch upsert — mirrors [`vd.AbstractCollection.add_documents()`](vd.html.md#vd.AbstractCollection.add_documents).
 
@@ -191,7 +191,7 @@ The raw backend handle (escape hatch), or `None`.
 
 Real non-blocking I/O through the backend’s async SDK.
 
-#### *async* search(query, , limit=10, filter=None, egress=None, \*\*kwargs)
+#### *async* search(query, `*`, limit=10, filter=None, egress=None, \*\*kwargs)
 
 Yield the `limit` documents most similar to `query`.
 
@@ -252,7 +252,7 @@ Release backend resources. Calls `close()` on the sync client if present.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### *async* create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### *async* create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Create a new collection; raise `ValueError` if it exists.
 
@@ -273,7 +273,7 @@ Return an existing collection; raise `KeyError` if absent.
 * **Return type:**
   [`AsyncCollection`](vd.base.html.md#vd.base.AsyncCollection)
 
-#### *async* get_or_create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### *async* get_or_create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Return collection `name`, creating it if missing.
 
@@ -316,7 +316,7 @@ implementation for high-concurrency workloads.
 * **Type:**
   [*bool*](https://docs.python.org/3/builtins/functions.html#bool)
 
-#### *async* add_documents(documents, , batch_size=100)
+#### *async* add_documents(documents, `*`, batch_size=100)
 
 Batch upsert — mirrors [`add_documents()`](vd.html.md#vd.AbstractCollection.add_documents).
 
@@ -359,7 +359,7 @@ Pass through to the wrapped collection’s `native`.
 
 This wrapper offloads to a thread pool; it doesn’t do non-blocking I/O.
 
-#### *async* search(query, , limit=10, filter=None, egress=None, \*\*kwargs)
+#### *async* search(query, `*`, limit=10, filter=None, egress=None, \*\*kwargs)
 
 Yield the `limit` documents most similar to `query`.
 
@@ -427,7 +427,7 @@ fusion variants are accepted via `**kwargs` and documented per adapter
   * **\*\*kwargs** – Backend-specific knobs (e.g. `alpha=0.7` on weaviate,
     `ranker="weighted"` on milvus). Documented per adapter.
 
-### *async* vd.asynchronous.connect_async(backend, , native=True, \*\*kwargs)
+### *async* vd.asynchronous.connect_async(backend, `*`, native=True, \*\*kwargs)
 
 Async sibling of [`vd.connect()`](vd.html.md#vd.connect).
 
@@ -469,7 +469,7 @@ apart.
 1
 ```
 
-### *async* vd.asynchronous.hybrid_search_async(collection, query, , query_text=None, limit=10, filter=None, k_dense=None, k_lexical=None, rrf_k=60, lexical_search=None, egress=None, \*\*kwargs)
+### *async* vd.asynchronous.hybrid_search_async(collection, query, `*`, query_text=None, limit=10, filter=None, k_dense=None, k_lexical=None, rrf_k=60, lexical_search=None, egress=None, \*\*kwargs)
 
 Async sibling of [`vd.hybrid_search()`](vd.html.md#vd.hybrid_search).
 

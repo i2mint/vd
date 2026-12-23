@@ -81,7 +81,7 @@ index (weaviate, elasticsearch, redis, lancedb, …).
 'a'
 ```
 
-#### search(query_text, , limit=10, k1=None, b=None)
+#### search(query_text, `*`, limit=10, k1=None, b=None)
 
 Okapi BM25 scores for `query_text` over the indexed documents.
 
@@ -103,7 +103,7 @@ k1, b) -> scorer`. `"python"` is the built-in postings index itself.
 * **Type:**
   The scoring engines [`BM25Index`](#vd.search.BM25Index) can build
 
-### *class* vd.search.Bm25sEngine(corpus_tokens, , k1, b)
+### *class* vd.search.Bm25sEngine(corpus_tokens, `*`, k1, b)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -126,7 +126,7 @@ pure-Python engine. Picklable.
 
 How many `(k1, b)` indexes to keep built, the pinned build-time pair included.
 
-### vd.search.bm25_lexical_search(collection, query_text, , limit=10, filter=None, k1=1.5, b=0.75)
+### vd.search.bm25_lexical_search(collection, query_text, `*`, limit=10, filter=None, k1=1.5, b=0.75)
 
 Brute-force BM25 lexical search over a vd collection’s stored `text`.
 
@@ -135,8 +135,8 @@ query against it. Used as the default lexical side of [`hybrid_search()`](#vd.se
 when a collection does not implement `SupportsHybrid`.
 
 Cost is **O(N)** in the collection size — fine for prototypes and
-collections up to ~100k documents. \*\*For repeated queries over the same
-collection, build a\*\* [`BM25Index`](#vd.search.BM25Index) **once and call**
+collections up to ~100k documents. **For repeated queries over the same
+collection, build a** [`BM25Index`](#vd.search.BM25Index) **once and call**
 [`BM25Index.search()`](#vd.search.BM25Index.search) **per query** instead of calling this function in a
 loop — the term statistics are then computed once rather than on every call.
 For larger workloads, switch to a backend with native hybrid search
@@ -170,7 +170,7 @@ callable to [`hybrid_search()`](#vd.search.hybrid_search) that consults a real t
 'a'
 ```
 
-### vd.search.deduplicate_results(results, , key='id', keep='first')
+### vd.search.deduplicate_results(results, `*`, key='id', keep='first')
 
 Remove duplicate results.
 
@@ -196,15 +196,15 @@ Remove duplicate results.
 2
 ```
 
-### vd.search.hybrid_search(collection, query, , query_text=None, limit=10, filter=None, k_dense=None, k_lexical=None, rrf_k=60, lexical_search=None, egress=None, \*\*kwargs)
+### vd.search.hybrid_search(collection, query, `*`, query_text=None, limit=10, filter=None, k_dense=None, k_lexical=None, rrf_k=60, lexical_search=None, egress=None, \*\*kwargs)
 
 Hybrid (dense + lexical) search that works on any vd Collection.
 
 Dispatches to the collection’s native `hybrid_search` when it implements
 [`SupportsHybrid`](vd.html.md#vd.SupportsHybrid) (efficient, server-side). Otherwise fuses the
 collection’s own dense [`search()`](vd.html.md#vd.Collection.search) with a client-side
-lexical scan (default: [`bm25_lexical_search()`](#vd.search.bm25_lexical_search)) via \*\*Reciprocal Rank
-Fusion\*\*.
+lexical scan (default: [`bm25_lexical_search()`](#vd.search.bm25_lexical_search)) via **Reciprocal Rank
+Fusion**.
 
 The portable contract is RRF. Backend-specific knobs (weighted blend
 `alpha`, fusion-type variants, native ranker choices) are accepted via
@@ -255,7 +255,7 @@ implementation; they are ignored by the client-side fallback.
 'a'
 ```
 
-### vd.search.multi_query_search(collection, queries, , limit=10, combine='interleave', filter=None, \*\*kwargs)
+### vd.search.multi_query_search(collection, queries, `*`, limit=10, combine='interleave', filter=None, \*\*kwargs)
 
 Search with multiple queries and combine results.
 
@@ -290,7 +290,7 @@ Search with multiple queries and combine results.
 ... )
 ```
 
-### vd.search.reciprocal_rank_fusion(result_lists, , k=60)
+### vd.search.reciprocal_rank_fusion(result_lists, `*`, k=60)
 
 Combine multiple result lists using Reciprocal Rank Fusion.
 
@@ -312,7 +312,7 @@ RRF is a simple yet effective way to combine rankings from multiple sources.
 >>> combined = reciprocal_rank_fusion([results1, results2])
 ```
 
-### vd.search.search_similar_to_document(collection, doc_id, , limit=10, exclude_self=True, filter=None, \*\*kwargs)
+### vd.search.search_similar_to_document(collection, doc_id, `*`, limit=10, exclude_self=True, filter=None, \*\*kwargs)
 
 Find documents similar to a specific document.
 
@@ -337,7 +337,7 @@ Find documents similar to a specific document.
 >>> similar = vd.search_similar_to_document(docs, 'doc1', limit=5)
 ```
 
-### vd.search.search_with_feedback(collection, query, , relevant_ids=None, irrelevant_ids=None, alpha=1.0, beta=0.75, gamma=0.15, limit=10, \*\*kwargs)
+### vd.search.search_with_feedback(collection, query, `*`, relevant_ids=None, irrelevant_ids=None, alpha=1.0, beta=0.75, gamma=0.15, limit=10, \*\*kwargs)
 
 Search with relevance feedback (Rocchio algorithm).
 

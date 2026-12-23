@@ -143,7 +143,7 @@ the *convenience* of writing/searching raw text; otherwise pass
 | [`EmbeddingRequiredError`](#vd.EmbeddingRequiredError)     | Raised when text is given but no embedder is configured.               |
 | [`BackendNotInstalledError`](#vd.BackendNotInstalledError)   | Raised when a known backend's Python package is not installed.         |
 
-### *class* vd.AbstractClient(, embedder=None, \*\*config)
+### *class* vd.AbstractClient(`*`, embedder=None, \*\*config)
 
 Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
 
@@ -180,7 +180,7 @@ Release backend resources. Default no-op; adapters override as needed.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### *abstractmethod* create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### *abstractmethod* create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Create a new collection.
 
@@ -211,7 +211,7 @@ Return an existing collection; raise `KeyError` if absent.
 * **Return type:**
   [`Collection`](vd.base.html.md#vd.base.Collection)
 
-#### get_or_create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### get_or_create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Return the collection `name`, creating it if it does not exist.
 
@@ -276,7 +276,7 @@ everything users see is provided here, once, uniformly:
 `native` (property)
 : The raw backend collection handle (escape hatch).
 
-#### add_documents(documents, , batch_size=100)
+#### add_documents(documents, `*`, batch_size=100)
 
 Add many documents, embedding and writing them in batches.
 
@@ -295,7 +295,7 @@ Use it to reach backend-specific features the facade does not expose,
 rather than circumventing `vd`. Returns `None` if the adapter has
 no distinct native object.
 
-#### search(query, , limit=10, filter=None, egress=None, \*\*kwargs)
+#### search(query, `*`, limit=10, filter=None, egress=None, \*\*kwargs)
 
 Return the `limit` documents most similar to `query`.
 
@@ -336,7 +336,7 @@ Insert or replace `document` (equivalent to `self[doc.id] = doc`).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### *class* vd.AsyncAbstractClient(, embedder=None, \*\*config)
+### *class* vd.AsyncAbstractClient(`*`, embedder=None, \*\*config)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -369,7 +369,7 @@ Release backend resources (closes the raw client if it can).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### *abstractmethod async* create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### *abstractmethod async* create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Create a new collection; raise `ValueError` if it exists.
 
@@ -390,7 +390,7 @@ Return an existing collection; raise `KeyError` if absent.
 * **Return type:**
   [`AsyncAbstractCollection`](vd.asynchronous.html.md#vd.asynchronous.AsyncAbstractCollection)
 
-#### *async* get_or_create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### *async* get_or_create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Return collection `name`, creating it if missing.
 
@@ -440,7 +440,7 @@ and `egress` handling as the sync base (both share one policy mixin).
 `async _query(vector, *, limit, filter, **kwargs) -> list[SearchResult]`
 : Raw nearest-neighbor search; `filter` is the canonical AST.
 
-#### *async* add_documents(documents, , batch_size=100)
+#### *async* add_documents(documents, `*`, batch_size=100)
 
 Batch upsert — mirrors [`vd.AbstractCollection.add_documents()`](#vd.AbstractCollection.add_documents).
 
@@ -483,7 +483,7 @@ The raw backend handle (escape hatch), or `None`.
 
 Real non-blocking I/O through the backend’s async SDK.
 
-#### *async* search(query, , limit=10, filter=None, egress=None, \*\*kwargs)
+#### *async* search(query, `*`, limit=10, filter=None, egress=None, \*\*kwargs)
 
 Yield the `limit` documents most similar to `query`.
 
@@ -553,7 +553,7 @@ Release backend resources. Calls `close()` on the sync client if present.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### *async* create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### *async* create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Create a new collection; raise `ValueError` if it exists.
 
@@ -574,7 +574,7 @@ Return an existing collection; raise `KeyError` if absent.
 * **Return type:**
   [`AsyncCollection`](vd.base.html.md#vd.base.AsyncCollection)
 
-#### *async* get_or_create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### *async* get_or_create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Return collection `name`, creating it if missing.
 
@@ -635,7 +635,7 @@ implementation for high-concurrency workloads.
 * **Type:**
   [*bool*](https://docs.python.org/3/builtins/functions.html#bool)
 
-#### *async* add_documents(documents, , batch_size=100)
+#### *async* add_documents(documents, `*`, batch_size=100)
 
 Batch upsert — mirrors [`add_documents()`](#vd.AbstractCollection.add_documents).
 
@@ -678,7 +678,7 @@ Pass through to the wrapped collection’s `native`.
 
 This wrapper offloads to a thread pool; it doesn’t do non-blocking I/O.
 
-#### *async* search(query, , limit=10, filter=None, egress=None, \*\*kwargs)
+#### *async* search(query, `*`, limit=10, filter=None, egress=None, \*\*kwargs)
 
 Yield the `limit` documents most similar to `query`.
 
@@ -759,7 +759,7 @@ index (weaviate, elasticsearch, redis, lancedb, …).
 'a'
 ```
 
-#### search(query_text, , limit=10, k1=None, b=None)
+#### search(query_text, `*`, limit=10, k1=None, b=None)
 
 Okapi BM25 scores for `query_text` over the indexed documents.
 
@@ -793,7 +793,7 @@ Collections are created explicitly (so create-time parameters such as
 `dimension` and `metric` can be supplied) and fetched either by
 [`get_collection()`](#vd.Client.get_collection) or by mapping access `client[name]`.
 
-#### create_collection(name, , dimension=None, metric='cosine', \*\*index_config)
+#### create_collection(name, `*`, dimension=None, metric='cosine', \*\*index_config)
 
 Create a new collection; raise `ValueError` if it exists.
 
@@ -831,7 +831,7 @@ The mapping half is storage; [`search()`](vd.search.html.md#module-vd.search) is
 extension. This minimal surface is everything `vd`’s tooling depends on.
 Batch insertion is an *optional* capability — see [`SupportsBatch`](#vd.SupportsBatch).
 
-#### search(query, , limit=10, filter=None, egress=None, \*\*kwargs)
+#### search(query, `*`, limit=10, filter=None, egress=None, \*\*kwargs)
 
 Return the `limit` documents most similar to `query`.
 
@@ -985,7 +985,7 @@ collection across process restarts).
 
 The wrapped underlying collection.
 
-#### query_window(start=None, end=None, , filt=None)
+#### query_window(start=None, end=None, `*`, filt=None)
 
 Yield documents with `start <= ts < end`, in chronological order.
 
@@ -1003,7 +1003,7 @@ Force-rebuild the in-memory time index from the underlying collection.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### search_window(query, , start=None, end=None, limit=10, filt=None, \*\*kwargs)
+#### search_window(query, `*`, start=None, end=None, limit=10, filt=None, \*\*kwargs)
 
 Semantic search restricted to a time window.
 
@@ -1084,7 +1084,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A time window: `[start, end)`.
 
-### vd.benchmark_insert(collection, n_documents=100, , text_length=100, batch_size=10)
+### vd.benchmark_insert(collection, n_documents=100, `*`, text_length=100, batch_size=10)
 
 Benchmark document insertion performance.
 
@@ -1107,7 +1107,7 @@ Benchmark document insertion performance.
 >>> results = vd.benchmark_insert(docs, n_documents=50)
 ```
 
-### vd.benchmark_search(collection, query, , n_queries=100, limit=10)
+### vd.benchmark_search(collection, query, `*`, n_queries=100, limit=10)
 
 Benchmark search performance on a collection.
 
@@ -1137,7 +1137,7 @@ Benchmark search performance on a collection.
 >>> results = vd.benchmark_search(docs, "test query", n_queries=50)
 ```
 
-### vd.bm25_lexical_search(collection, query_text, , limit=10, filter=None, k1=1.5, b=0.75)
+### vd.bm25_lexical_search(collection, query_text, `*`, limit=10, filter=None, k1=1.5, b=0.75)
 
 Brute-force BM25 lexical search over a vd collection’s stored `text`.
 
@@ -1146,8 +1146,8 @@ query against it. Used as the default lexical side of [`hybrid_search()`](#vd.hy
 when a collection does not implement [`SupportsHybrid`](#vd.SupportsHybrid).
 
 Cost is **O(N)** in the collection size — fine for prototypes and
-collections up to ~100k documents. \*\*For repeated queries over the same
-collection, build a\*\* [`BM25Index`](#vd.BM25Index) **once and call**
+collections up to ~100k documents. **For repeated queries over the same
+collection, build a** [`BM25Index`](#vd.BM25Index) **once and call**
 [`BM25Index.search()`](#vd.BM25Index.search) **per query** instead of calling this function in a
 loop — the term statistics are then computed once rather than on every call.
 For larger workloads, switch to a backend with native hybrid search
@@ -1181,7 +1181,7 @@ callable to [`hybrid_search()`](#vd.hybrid_search) that consults a real text ind
 'a'
 ```
 
-### vd.check_requirements(backend, , verbose=True)
+### vd.check_requirements(backend, `*`, verbose=True)
 
 Diagnose whether `backend` is ready to use, and say what to do if not.
 
@@ -1205,7 +1205,7 @@ managed), then computes the single most useful *next step*.
 True
 ```
 
-### vd.chunk_documents(documents, chunk_size=500, , overlap=50, strategy='chars', id_template='{doc_id}_chunk_{chunk_num}', preserve_metadata=True)
+### vd.chunk_documents(documents, chunk_size=500, `*`, overlap=50, strategy='chars', id_template='{doc_id}_chunk_{chunk_num}', preserve_metadata=True)
 
 Chunk multiple documents while preserving metadata.
 
@@ -1230,14 +1230,16 @@ Chunk multiple documents while preserving metadata.
 True
 ```
 
-### vd.chunk_text(text, chunk_size=500, , overlap=50, strategy='chars', preserve_sentences=True)
+### vd.chunk_text(text, chunk_size=500, `*`, overlap=50, strategy='chars', preserve_sentences=True)
 
 Chunk text into smaller pieces.
 
 * **Parameters:**
   * **text** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Text to chunk
   * **chunk_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Target size of each chunk (in characters or tokens depending on strategy)
-  * **overlap** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of characters/tokens to overlap between chunks
+  * **overlap** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of characters/tokens to overlap between chunks. Must be smaller than
+    `chunk_size` where chunks are cut by size (words, or chars without
+    `preserve_sentences`)
   * **strategy** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – 
 
     Chunking strategy:
@@ -1266,7 +1268,7 @@ True
 3
 ```
 
-### vd.clean_text(text, , lowercase=False, remove_extra_whitespace=True, remove_urls=False, remove_emails=False, remove_numbers=False, remove_punctuation=False)
+### vd.clean_text(text, `*`, lowercase=False, remove_extra_whitespace=True, remove_urls=False, remove_emails=False, remove_numbers=False, remove_punctuation=False)
 
 Clean and normalize text.
 
@@ -1325,14 +1327,14 @@ Compute comprehensive statistics for a collection.
 1
 ```
 
-### vd.compare_backends(names, , characteristics=None)
+### vd.compare_backends(names, `*`, characteristics=None)
 
 Return a `{name: {characteristic: value}}` table for the given providers.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### vd.connect(backend, , embedder=None, \*\*backend_kwargs)
+### vd.connect(backend, `*`, embedder=None, \*\*backend_kwargs)
 
 Connect to a vector database backend and return its [`Client`](vd.base.html.md#vd.base.Client).
 
@@ -1363,7 +1365,7 @@ one-argument change here.
 >>> client = connect('qdrant', url='http://localhost:6333')
 ```
 
-### *async* vd.connect_async(backend, , native=True, \*\*kwargs)
+### *async* vd.connect_async(backend, `*`, native=True, \*\*kwargs)
 
 Async sibling of [`vd.connect()`](#vd.connect).
 
@@ -1405,7 +1407,7 @@ apart.
 1
 ```
 
-### vd.connect_from_config(path=None, , profile=None, apply_env=True, embedder=None, \*\*overrides)
+### vd.connect_from_config(path=None, `*`, profile=None, apply_env=True, embedder=None, \*\*overrides)
 
 Connect to a backend using configuration from a file.
 
@@ -1416,8 +1418,8 @@ Connect to a backend using configuration from a file.
     the VD_PROFILE environment variable.
   * **apply_env** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Whether to apply environment variable overrides
   * **embedder** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]]]) – Optional `text -> vector` convenience embedder, passed to
-    [`vd.connect()`](#vd.connect). A vd config file describes the \*backend
-    connection\*, not embedding — embedding stays the caller’s concern.
+    [`vd.connect()`](#vd.connect). A vd config file describes the *backend
+    connection*, not embedding — embedding stays the caller’s concern.
   * **\*\*overrides** – Additional keyword arguments to override configuration values
 * **Returns:**
   Connected client instance
@@ -1446,7 +1448,7 @@ Connect to a backend using configuration from a file.
 >>> client = connect_from_config('vd.yaml', persist_directory='./data')
 ```
 
-### vd.copy_collection(source, target, , batch_size=100, preserve_vectors=True)
+### vd.copy_collection(source, target, `*`, batch_size=100, preserve_vectors=True)
 
 Copy a collection with flexible source/target specification.
 
@@ -1518,7 +1520,7 @@ Generate an example configuration file content.
 >>> toml_config = create_example_config('toml')
 ```
 
-### vd.deduplicate_results(results, , key='id', keep='first')
+### vd.deduplicate_results(results, `*`, key='id', keep='first')
 
 Remove duplicate results.
 
@@ -1558,7 +1560,7 @@ Euclidean (L2) distance between two vectors.
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### vd.export_collection(collection, output_path, , format='jsonl', \*\*kwargs)
+### vd.export_collection(collection, output_path, `*`, format='jsonl', \*\*kwargs)
 
 Export a collection to a file in the specified format.
 
@@ -1581,7 +1583,7 @@ Export a collection to a file in the specified format.
 >>> vd.export_collection(docs, 'backup.jsonl')
 ```
 
-### vd.export_to_directory(collection, output_dir, , include_vectors=True)
+### vd.export_to_directory(collection, output_dir, `*`, include_vectors=True)
 
 Export collection as a directory with one JSON file per document.
 
@@ -1596,7 +1598,7 @@ Useful for version control and easy browsing.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### vd.export_to_json(collection, output_path, , include_vectors=True, indent=2)
+### vd.export_to_json(collection, output_path, `*`, include_vectors=True, indent=2)
 
 Export a collection to JSON format.
 
@@ -1612,7 +1614,7 @@ Creates a JSON array of all documents.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### vd.export_to_jsonl(collection, output_path, , include_vectors=True)
+### vd.export_to_jsonl(collection, output_path, `*`, include_vectors=True)
 
 Export a collection to JSONL (JSON Lines) format.
 
@@ -1638,7 +1640,7 @@ Each line is a JSON object representing a document.
 1
 ```
 
-### vd.extract_metadata(text, , extract_title=True, extract_length=True, extract_word_count=True, extract_language=False)
+### vd.extract_metadata(text, `*`, extract_title=True, extract_length=True, extract_word_count=True, extract_language=False)
 
 Extract metadata from text.
 
@@ -1664,7 +1666,7 @@ Extract metadata from text.
 30
 ```
 
-### vd.find_duplicates(collection, , threshold=0.95, method='cosine')
+### vd.find_duplicates(collection, `*`, threshold=0.95, method='cosine')
 
 Find near-duplicate documents in a collection.
 
@@ -1690,7 +1692,7 @@ Find near-duplicate documents in a collection.
 True
 ```
 
-### vd.find_outliers(collection, , n_neighbors=5, threshold=0.3)
+### vd.find_outliers(collection, `*`, n_neighbors=5, threshold=0.3)
 
 Find outlier documents (those dissimilar to their neighbors).
 
@@ -1780,15 +1782,15 @@ Check collection health and compute basic stats.
 >>> status = vd.health_check_collection(docs)
 ```
 
-### vd.hybrid_search(collection, query, , query_text=None, limit=10, filter=None, k_dense=None, k_lexical=None, rrf_k=60, lexical_search=None, egress=None, \*\*kwargs)
+### vd.hybrid_search(collection, query, `*`, query_text=None, limit=10, filter=None, k_dense=None, k_lexical=None, rrf_k=60, lexical_search=None, egress=None, \*\*kwargs)
 
 Hybrid (dense + lexical) search that works on any vd Collection.
 
 Dispatches to the collection’s native `hybrid_search` when it implements
 [`SupportsHybrid`](#vd.SupportsHybrid) (efficient, server-side). Otherwise fuses the
 collection’s own dense [`search()`](#vd.Collection.search) with a client-side
-lexical scan (default: [`bm25_lexical_search()`](#vd.bm25_lexical_search)) via \*\*Reciprocal Rank
-Fusion\*\*.
+lexical scan (default: [`bm25_lexical_search()`](#vd.bm25_lexical_search)) via **Reciprocal Rank
+Fusion**.
 
 The portable contract is RRF. Backend-specific knobs (weighted blend
 `alpha`, fusion-type variants, native ranker choices) are accepted via
@@ -1839,7 +1841,7 @@ implementation; they are ignored by the client-side fallback.
 'a'
 ```
 
-### *async* vd.hybrid_search_async(collection, query, , query_text=None, limit=10, filter=None, k_dense=None, k_lexical=None, rrf_k=60, lexical_search=None, egress=None, \*\*kwargs)
+### *async* vd.hybrid_search_async(collection, query, `*`, query_text=None, limit=10, filter=None, k_dense=None, k_lexical=None, rrf_k=60, lexical_search=None, egress=None, \*\*kwargs)
 
 Async sibling of [`vd.hybrid_search()`](#vd.hybrid_search).
 
@@ -1903,7 +1905,7 @@ Egress: keep `(id, text, score)`.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### vd.import_collection(collection, input_path, , format=None, \*\*kwargs)
+### vd.import_collection(collection, input_path, `*`, format=None, \*\*kwargs)
 
 Import documents into a collection from a file.
 
@@ -1927,7 +1929,7 @@ Import documents into a collection from a file.
 >>> vd.import_collection(docs, 'backup.jsonl')
 ```
 
-### vd.import_from_directory(collection, input_dir, , batch_size=100, skip_existing=False, pattern='\*.json')
+### vd.import_from_directory(collection, input_dir, `*`, batch_size=100, skip_existing=False, pattern='\*.json')
 
 Import documents from a directory of JSON files.
 
@@ -1942,7 +1944,7 @@ Import documents from a directory of JSON files.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### vd.import_from_json(collection, input_path, , batch_size=100, skip_existing=False)
+### vd.import_from_json(collection, input_path, `*`, batch_size=100, skip_existing=False)
 
 Import documents from JSON format into a collection.
 
@@ -1956,7 +1958,7 @@ Import documents from JSON format into a collection.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### vd.import_from_jsonl(collection, input_path, , batch_size=100, skip_existing=False)
+### vd.import_from_jsonl(collection, input_path, `*`, batch_size=100, skip_existing=False)
 
 Import documents from JSONL format into a collection.
 
@@ -1980,7 +1982,7 @@ Import documents from JSONL format into a collection.
 1
 ```
 
-### vd.install_backend(backend, , run=False)
+### vd.install_backend(backend, `*`, run=False)
 
 Return (and optionally run) the `pip install` command for `backend`.
 
@@ -2056,7 +2058,7 @@ adapters are otherwise loaded only when a backend is resolved by name.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### vd.load_config(path=None, , format=None)
+### vd.load_config(path=None, `*`, format=None)
 
 Load configuration from a file.
 
@@ -2123,7 +2125,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]]
 
-### vd.metadata_distribution(collection, field, , top_n=None)
+### vd.metadata_distribution(collection, field, `*`, top_n=None)
 
 Get the distribution of values for a metadata field.
 
@@ -2150,7 +2152,7 @@ Get the distribution of values for a metadata field.
 {'A': 2, 'B': 1}
 ```
 
-### vd.migrate_client(source_client, target_client, , collection_names=None, batch_size=100, preserve_vectors=True, progress_callback=None)
+### vd.migrate_client(source_client, target_client, `*`, collection_names=None, batch_size=100, preserve_vectors=True, progress_callback=None)
 
 Migrate all (or selected) collections from one client to another.
 
@@ -2175,7 +2177,7 @@ Migrate all (or selected) collections from one client to another.
 >>> stats = vd.migrate_client(source, target)
 ```
 
-### vd.migrate_collection(source_collection, target_collection, , batch_size=100, preserve_vectors=True, progress_callback=None, skip_existing=False)
+### vd.migrate_collection(source_collection, target_collection, `*`, batch_size=100, preserve_vectors=True, progress_callback=None, skip_existing=False)
 
 Migrate a collection from one backend to another.
 
@@ -2211,7 +2213,7 @@ Migrate a collection from one backend to another.
 >>> print(f"Migrated {stats['migrated']} documents")
 ```
 
-### vd.multi_query_search(collection, queries, , limit=10, combine='interleave', filter=None, \*\*kwargs)
+### vd.multi_query_search(collection, queries, `*`, limit=10, combine='interleave', filter=None, \*\*kwargs)
 
 Search with multiple queries and combine results.
 
@@ -2246,7 +2248,7 @@ Search with multiple queries and combine results.
 ... )
 ```
 
-### vd.normalize_document_input(doc_input, , auto_id=True)
+### vd.normalize_document_input(doc_input, `*`, auto_id=True)
 
 Normalize a flexible document input to a [`Document`](vd.base.html.md#vd.base.Document).
 
@@ -2344,7 +2346,7 @@ Return the full provider registry as `{name: metadata}`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### vd.reciprocal_rank_fusion(result_lists, , k=60)
+### vd.reciprocal_rank_fusion(result_lists, `*`, k=60)
 
 Combine multiple result lists using Reciprocal Rank Fusion.
 
@@ -2366,7 +2368,7 @@ RRF is a simple yet effective way to combine rankings from multiple sources.
 >>> combined = reciprocal_rank_fusion([results1, results2])
 ```
 
-### vd.recommend_backend(, corpus_size='medium', persistence=True, can_run_docker=True, cloud_ok=True, budget='free', existing_db=None, needs_hybrid=False, air_gapped=False)
+### vd.recommend_backend(`*`, corpus_size='medium', persistence=True, can_run_docker=True, cloud_ok=True, budget='free', existing_db=None, needs_hybrid=False, air_gapped=False)
 
 Recommend a vector database from a few yes/no facts about the situation.
 
@@ -2433,7 +2435,7 @@ Class decorator: register an adapter [`Client`](vd.base.html.md#vd.base.Client) 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`type`](https://docs.python.org/3/builtins/functions.html#type)], [`type`](https://docs.python.org/3/builtins/functions.html#type)]
 
-### vd.sample_collection(collection, n, , method='random', seed=None)
+### vd.sample_collection(collection, n, `*`, method='random', seed=None)
 
 Sample document IDs from a collection.
 
@@ -2459,7 +2461,7 @@ Sample document IDs from a collection.
 10
 ```
 
-### vd.save_config(config, path, , format=None)
+### vd.save_config(config, path, `*`, format=None)
 
 Save configuration to a file.
 
@@ -2483,7 +2485,7 @@ Save configuration to a file.
 >>> save_config(config, 'vd.yaml')
 ```
 
-### vd.search_similar_to_document(collection, doc_id, , limit=10, exclude_self=True, filter=None, \*\*kwargs)
+### vd.search_similar_to_document(collection, doc_id, `*`, limit=10, exclude_self=True, filter=None, \*\*kwargs)
 
 Find documents similar to a specific document.
 
@@ -2565,7 +2567,7 @@ ISO-8601 (UTC) string suitable for cross-backend metadata storage.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### vd.truncate_text(text, max_length, , suffix='...')
+### vd.truncate_text(text, max_length, `*`, suffix='...')
 
 Truncate text to maximum length.
 
@@ -2611,7 +2613,7 @@ Validate collection integrity and identify issues.
 True
 ```
 
-### vd.validate_filter(filter, , supported=frozenset({'$and', '$eq', '$exists', '$gt', '$gte', '$in', '$lt', '$lte', '$ne', '$nin', '$not', '$or', '$regex', '$startswith'}))
+### vd.validate_filter(filter, `*`, supported=frozenset({'$and', '$eq', '$exists', '$gt', '$gte', '$in', '$lt', '$lte', '$ne', '$nin', '$not', '$or', '$regex', '$startswith'}))
 
 Walk `filter` and raise [`UnsupportedFilterError`](vd.base.html.md#vd.base.UnsupportedFilterError) on any
 operator that is unknown or not in `supported`.

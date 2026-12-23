@@ -42,7 +42,7 @@ Looks for environment variables with the `VD_` prefix:
 'chroma'
 ```
 
-### vd.config.connect_from_config(path=None, , profile=None, apply_env=True, embedder=None, \*\*overrides)
+### vd.config.connect_from_config(path=None, `*`, profile=None, apply_env=True, embedder=None, \*\*overrides)
 
 Connect to a backend using configuration from a file.
 
@@ -53,8 +53,8 @@ Connect to a backend using configuration from a file.
     the VD_PROFILE environment variable.
   * **apply_env** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Whether to apply environment variable overrides
   * **embedder** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]]]) – Optional `text -> vector` convenience embedder, passed to
-    [`vd.connect()`](vd.html.md#vd.connect). A vd config file describes the \*backend
-    connection\*, not embedding — embedding stays the caller’s concern.
+    [`vd.connect()`](vd.html.md#vd.connect). A vd config file describes the *backend
+    connection*, not embedding — embedding stays the caller’s concern.
   * **\*\*overrides** – Additional keyword arguments to override configuration values
 * **Returns:**
   Connected client instance
@@ -123,7 +123,7 @@ Get a specific profile from configuration.
 >>> prod_config = get_profile(config, 'prod')
 ```
 
-### vd.config.load_config(path=None, , format=None)
+### vd.config.load_config(path=None, `*`, format=None)
 
 Load configuration from a file.
 
@@ -175,7 +175,7 @@ Load configuration from a YAML file.
   * [**ImportError**](https://docs.python.org/3/builtins/exceptions.html#ImportError) – If PyYAML is not installed
   * [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – If configuration file doesn’t exist
 
-### vd.config.save_config(config, path, , format=None)
+### vd.config.save_config(config, path, `*`, format=None)
 
 Save configuration to a file.
 

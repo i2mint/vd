@@ -2,8 +2,8 @@
 
 Setup assistance: turning provider metadata into actionable diagnostics.
 
-Choosing a vector database ([`vd.providers`](vd.html.md#vd.providers)) is half the job; \*getting it
-running\* is the other half, and the effort is dominated by the deployment
+Choosing a vector database ([`vd.providers`](vd.html.md#vd.providers)) is half the job; *getting it
+running* is the other half, and the effort is dominated by the deployment
 archetype, not the algorithm. This module implements the report’s §10
 `check_requirements` scope:
 
@@ -24,7 +24,7 @@ the exact command or action that moves the user forward.
 | [`install_backend`](#vd.requirements.install_backend)(backend, \*[, run])          | Return (and optionally run) the `pip install` command for `backend`.     |
 | [`setup_guide`](#vd.requirements.setup_guide)(backend)                         | Return a full, copy-pasteable setup playbook for `backend`.              |
 
-### vd.requirements.check_requirements(backend, , verbose=True)
+### vd.requirements.check_requirements(backend, `*`, verbose=True)
 
 Diagnose whether `backend` is ready to use, and say what to do if not.
 
@@ -48,7 +48,7 @@ managed), then computes the single most useful *next step*.
 True
 ```
 
-### vd.requirements.install_backend(backend, , run=False)
+### vd.requirements.install_backend(backend, `*`, run=False)
 
 Return (and optionally run) the `pip install` command for `backend`.
 

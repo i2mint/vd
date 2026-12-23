@@ -238,304 +238,318 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="96"><span class="sd">    chunk_size : int, default 500</span>
 </span><span data-line="97"><span class="sd">        Target size of each chunk (in characters or tokens depending on strategy)</span>
 </span><span data-line="98"><span class="sd">    overlap : int, default 50</span>
-</span><span data-line="99"><span class="sd">        Number of characters/tokens to overlap between chunks</span>
-</span><span data-line="100"><span class="sd">    strategy : str, default 'chars'</span>
-</span><span data-line="101"><span class="sd">        Chunking strategy:</span>
-</span><span data-line="102"><span class="sd">        - 'chars': Character-based chunking</span>
-</span><span data-line="103"><span class="sd">        - 'words': Word-based chunking</span>
-</span><span data-line="104"><span class="sd">        - 'sentences': Sentence-based chunking</span>
-</span><span data-line="105"><span class="sd">        - 'paragraphs': Paragraph-based chunking</span>
-</span><span data-line="106"><span class="sd">    preserve_sentences : bool, default True</span>
-</span><span data-line="107"><span class="sd">        Try to avoid breaking sentences when using chars/words strategy</span>
-</span><span data-line="108">
-</span><span data-line="109"><span class="sd">    Returns</span>
-</span><span data-line="110"><span class="sd">    -------</span>
-</span><span data-line="111"><span class="sd">    list of str</span>
-</span><span data-line="112"><span class="sd">        List of text chunks</span>
-</span><span data-line="113">
-</span><span data-line="114"><span class="sd">    Examples</span>
-</span><span data-line="115"><span class="sd">    --------</span>
-</span><span data-line="116"><span class="sd">    &gt;&gt;&gt; text = "This is sentence one. This is sentence two. This is sentence three."</span>
-</span><span data-line="117"><span class="sd">    &gt;&gt;&gt; chunks = chunk_text(text, chunk_size=30, strategy='chars')</span>
-</span><span data-line="118"><span class="sd">    &gt;&gt;&gt; len(chunks) &gt;= 2</span>
-</span><span data-line="119"><span class="sd">    True</span>
-</span><span data-line="120">
-</span><span data-line="121"><span class="sd">    &gt;&gt;&gt; chunks = chunk_text(text, strategy='sentences')</span>
-</span><span data-line="122"><span class="sd">    &gt;&gt;&gt; len(chunks)</span>
-</span><span data-line="123"><span class="sd">    3</span>
-</span><span data-line="124"><span class="sd">    """</span>
-</span><span data-line="125">    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span> <span class="ow">or</span> <span class="n">chunk_size</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="126">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="127">
-</span><span data-line="128">    <span class="k">if</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"paragraphs"</span><span class="p">:</span>
-</span><span data-line="129">        <span class="c1"># Split on double newlines</span>
-</span><span data-line="130">        <span class="n">paragraphs</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
-</span><span data-line="131">        <span class="k">return</span> <span class="n">paragraphs</span>
+</span><span data-line="99"><span class="sd">        Number of characters/tokens to overlap between chunks. Must be smaller than</span>
+</span><span data-line="100"><span class="sd">        ``chunk_size`` where chunks are cut by size (words, or chars without</span>
+</span><span data-line="101"><span class="sd">        ``preserve_sentences``)</span>
+</span><span data-line="102"><span class="sd">    strategy : str, default 'chars'</span>
+</span><span data-line="103"><span class="sd">        Chunking strategy:</span>
+</span><span data-line="104"><span class="sd">        - 'chars': Character-based chunking</span>
+</span><span data-line="105"><span class="sd">        - 'words': Word-based chunking</span>
+</span><span data-line="106"><span class="sd">        - 'sentences': Sentence-based chunking</span>
+</span><span data-line="107"><span class="sd">        - 'paragraphs': Paragraph-based chunking</span>
+</span><span data-line="108"><span class="sd">    preserve_sentences : bool, default True</span>
+</span><span data-line="109"><span class="sd">        Try to avoid breaking sentences when using chars/words strategy</span>
+</span><span data-line="110">
+</span><span data-line="111"><span class="sd">    Returns</span>
+</span><span data-line="112"><span class="sd">    -------</span>
+</span><span data-line="113"><span class="sd">    list of str</span>
+</span><span data-line="114"><span class="sd">        List of text chunks</span>
+</span><span data-line="115">
+</span><span data-line="116"><span class="sd">    Examples</span>
+</span><span data-line="117"><span class="sd">    --------</span>
+</span><span data-line="118"><span class="sd">    &gt;&gt;&gt; text = "This is sentence one. This is sentence two. This is sentence three."</span>
+</span><span data-line="119"><span class="sd">    &gt;&gt;&gt; chunks = chunk_text(text, chunk_size=30, strategy='chars')</span>
+</span><span data-line="120"><span class="sd">    &gt;&gt;&gt; len(chunks) &gt;= 2</span>
+</span><span data-line="121"><span class="sd">    True</span>
+</span><span data-line="122">
+</span><span data-line="123"><span class="sd">    &gt;&gt;&gt; chunks = chunk_text(text, strategy='sentences')</span>
+</span><span data-line="124"><span class="sd">    &gt;&gt;&gt; len(chunks)</span>
+</span><span data-line="125"><span class="sd">    3</span>
+</span><span data-line="126"><span class="sd">    """</span>
+</span><span data-line="127">    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span> <span class="ow">or</span> <span class="n">chunk_size</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="128">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="129">
+</span><span data-line="130">    <span class="k">if</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"words"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="131">        <span class="k">return</span> <span class="p">[]</span>
 </span><span data-line="132">
-</span><span data-line="133">    <span class="k">elif</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"sentences"</span><span class="p">:</span>
-</span><span data-line="134">        <span class="c1"># Simple sentence splitting</span>
-</span><span data-line="135">        <span class="n">sentences</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;=[.!?])\s+"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
-</span><span data-line="136">        <span class="k">return</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sentences</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
-</span><span data-line="137">
-</span><span data-line="138">    <span class="k">elif</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"words"</span><span class="p">:</span>
-</span><span data-line="139">        <span class="n">words</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
-</span><span data-line="140">        <span class="n">chunks</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="141">        <span class="n">i</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="142">
-</span><span data-line="143">        <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
-</span><span data-line="144">            <span class="n">chunk_words</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">chunk_size</span><span class="p">]</span>
-</span><span data-line="145">            <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">chunk_words</span><span class="p">))</span>
-</span><span data-line="146">            <span class="n">i</span> <span class="o">+=</span> <span class="n">chunk_size</span> <span class="o">-</span> <span class="n">overlap</span>
-</span><span data-line="147">
-</span><span data-line="148">        <span class="k">return</span> <span class="n">chunks</span>
-</span><span data-line="149">
-</span><span data-line="150">    <span class="k">elif</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"chars"</span><span class="p">:</span>
-</span><span data-line="151">        <span class="k">if</span> <span class="ow">not</span> <span class="n">preserve_sentences</span><span class="p">:</span>
-</span><span data-line="152">            <span class="c1"># Simple character-based chunking</span>
-</span><span data-line="153">            <span class="n">chunks</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="154">            <span class="n">i</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="155">
-</span><span data-line="156">            <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
-</span><span data-line="157">                <span class="n">chunk</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">chunk_size</span><span class="p">]</span>
-</span><span data-line="158">                <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
-</span><span data-line="159">                <span class="n">i</span> <span class="o">+=</span> <span class="n">chunk_size</span> <span class="o">-</span> <span class="n">overlap</span>
-</span><span data-line="160">
-</span><span data-line="161">            <span class="k">return</span> <span class="n">chunks</span>
-</span><span data-line="162">
-</span><span data-line="163">        <span class="c1"># Try to preserve sentences</span>
-</span><span data-line="164">        <span class="n">sentences</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;=[.!?])\s+"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
-</span><span data-line="165">        <span class="n">chunks</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="166">        <span class="n">current_chunk</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="167">        <span class="n">current_length</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="168">
-</span><span data-line="169">        <span class="k">for</span> <span class="n">sentence</span> <span class="ow">in</span> <span class="n">sentences</span><span class="p">:</span>
-</span><span data-line="170">            <span class="n">sentence_len</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">sentence</span><span class="p">)</span>
-</span><span data-line="171">
-</span><span data-line="172">            <span class="c1"># If adding this sentence exceeds chunk_size</span>
-</span><span data-line="173">            <span class="k">if</span> <span class="n">current_length</span> <span class="o">+</span> <span class="n">sentence_len</span> <span class="o">&gt;</span> <span class="n">chunk_size</span> <span class="ow">and</span> <span class="n">current_chunk</span><span class="p">:</span>
-</span><span data-line="174">                <span class="c1"># Save current chunk</span>
-</span><span data-line="175">                <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">current_chunk</span><span class="p">))</span>
+</span><span data-line="133">    <span class="n">steps_by_size</span> <span class="o">=</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"words"</span> <span class="ow">or</span> <span class="p">(</span>
+</span><span data-line="134">        <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"chars"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">preserve_sentences</span>
+</span><span data-line="135">    <span class="p">)</span>
+</span><span data-line="136">    <span class="k">if</span> <span class="n">steps_by_size</span> <span class="ow">and</span> <span class="n">overlap</span> <span class="o">&gt;=</span> <span class="n">chunk_size</span><span class="p">:</span>
+</span><span data-line="137">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="138">            <span class="sa">f</span><span class="s2">"overlap (</span><span class="si">{</span><span class="n">overlap</span><span class="si">}</span><span class="s2">) must be smaller than chunk_size (</span><span class="si">{</span><span class="n">chunk_size</span><span class="si">}</span><span class="s2">): "</span>
+</span><span data-line="139">            <span class="s2">"each chunk starts chunk_size - overlap after the one before"</span>
+</span><span data-line="140">        <span class="p">)</span>
+</span><span data-line="141">
+</span><span data-line="142">    <span class="k">if</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"paragraphs"</span><span class="p">:</span>
+</span><span data-line="143">        <span class="c1"># Split on double newlines</span>
+</span><span data-line="144">        <span class="n">paragraphs</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+</span><span data-line="145">        <span class="k">return</span> <span class="n">paragraphs</span>
+</span><span data-line="146">
+</span><span data-line="147">    <span class="k">elif</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"sentences"</span><span class="p">:</span>
+</span><span data-line="148">        <span class="c1"># Simple sentence splitting</span>
+</span><span data-line="149">        <span class="n">sentences</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;=[.!?])\s+"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="150">        <span class="k">return</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sentences</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+</span><span data-line="151">
+</span><span data-line="152">    <span class="k">elif</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"words"</span><span class="p">:</span>
+</span><span data-line="153">        <span class="n">words</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+</span><span data-line="154">        <span class="n">chunks</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="155">        <span class="n">i</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="156">
+</span><span data-line="157">        <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
+</span><span data-line="158">            <span class="n">chunk_words</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">chunk_size</span><span class="p">]</span>
+</span><span data-line="159">            <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">chunk_words</span><span class="p">))</span>
+</span><span data-line="160">            <span class="n">i</span> <span class="o">+=</span> <span class="n">chunk_size</span> <span class="o">-</span> <span class="n">overlap</span>
+</span><span data-line="161">
+</span><span data-line="162">        <span class="k">return</span> <span class="n">chunks</span>
+</span><span data-line="163">
+</span><span data-line="164">    <span class="k">elif</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"chars"</span><span class="p">:</span>
+</span><span data-line="165">        <span class="k">if</span> <span class="ow">not</span> <span class="n">preserve_sentences</span><span class="p">:</span>
+</span><span data-line="166">            <span class="c1"># Simple character-based chunking</span>
+</span><span data-line="167">            <span class="n">chunks</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="168">            <span class="n">i</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="169">
+</span><span data-line="170">            <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+</span><span data-line="171">                <span class="n">chunk</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">chunk_size</span><span class="p">]</span>
+</span><span data-line="172">                <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+</span><span data-line="173">                <span class="n">i</span> <span class="o">+=</span> <span class="n">chunk_size</span> <span class="o">-</span> <span class="n">overlap</span>
+</span><span data-line="174">
+</span><span data-line="175">            <span class="k">return</span> <span class="n">chunks</span>
 </span><span data-line="176">
-</span><span data-line="177">                <span class="c1"># Start new chunk with overlap</span>
-</span><span data-line="178">                <span class="k">if</span> <span class="n">overlap</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">current_chunk</span><span class="p">:</span>
-</span><span data-line="179">                    <span class="c1"># Take last part for overlap</span>
-</span><span data-line="180">                    <span class="n">overlap_text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">current_chunk</span><span class="p">)</span>
-</span><span data-line="181">                    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">overlap_text</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">overlap</span><span class="p">:</span>
-</span><span data-line="182">                        <span class="n">overlap_text</span> <span class="o">=</span> <span class="n">overlap_text</span><span class="p">[</span><span class="o">-</span><span class="n">overlap</span><span class="p">:]</span>
-</span><span data-line="183">                    <span class="n">current_chunk</span> <span class="o">=</span> <span class="p">[</span><span class="n">overlap_text</span><span class="p">,</span> <span class="n">sentence</span><span class="p">]</span>
-</span><span data-line="184">                    <span class="n">current_length</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">overlap_text</span><span class="p">)</span> <span class="o">+</span> <span class="n">sentence_len</span> <span class="o">+</span> <span class="mi">1</span>
-</span><span data-line="185">                <span class="k">else</span><span class="p">:</span>
-</span><span data-line="186">                    <span class="n">current_chunk</span> <span class="o">=</span> <span class="p">[</span><span class="n">sentence</span><span class="p">]</span>
-</span><span data-line="187">                    <span class="n">current_length</span> <span class="o">=</span> <span class="n">sentence_len</span>
-</span><span data-line="188">            <span class="k">else</span><span class="p">:</span>
-</span><span data-line="189">                <span class="n">current_chunk</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sentence</span><span class="p">)</span>
-</span><span data-line="190">                <span class="n">current_length</span> <span class="o">+=</span> <span class="n">sentence_len</span> <span class="o">+</span> <span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">current_chunk</span> <span class="k">else</span> <span class="mi">0</span><span class="p">)</span>
-</span><span data-line="191">
-</span><span data-line="192">        <span class="c1"># Add final chunk</span>
-</span><span data-line="193">        <span class="k">if</span> <span class="n">current_chunk</span><span class="p">:</span>
-</span><span data-line="194">            <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">current_chunk</span><span class="p">))</span>
-</span><span data-line="195">
-</span><span data-line="196">        <span class="k">return</span> <span class="n">chunks</span>
-</span><span data-line="197">
-</span><span data-line="198">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="199">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown strategy: </span><span class="si">{</span><span class="n">strategy</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
+</span><span data-line="177">        <span class="c1"># Try to preserve sentences</span>
+</span><span data-line="178">        <span class="n">sentences</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;=[.!?])\s+"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="179">        <span class="n">chunks</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="180">        <span class="n">current_chunk</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="181">        <span class="n">current_length</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="182">
+</span><span data-line="183">        <span class="k">for</span> <span class="n">sentence</span> <span class="ow">in</span> <span class="n">sentences</span><span class="p">:</span>
+</span><span data-line="184">            <span class="n">sentence_len</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">sentence</span><span class="p">)</span>
+</span><span data-line="185">
+</span><span data-line="186">            <span class="c1"># If adding this sentence exceeds chunk_size</span>
+</span><span data-line="187">            <span class="k">if</span> <span class="n">current_length</span> <span class="o">+</span> <span class="n">sentence_len</span> <span class="o">&gt;</span> <span class="n">chunk_size</span> <span class="ow">and</span> <span class="n">current_chunk</span><span class="p">:</span>
+</span><span data-line="188">                <span class="c1"># Save current chunk</span>
+</span><span data-line="189">                <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">current_chunk</span><span class="p">))</span>
+</span><span data-line="190">
+</span><span data-line="191">                <span class="c1"># Start new chunk with overlap</span>
+</span><span data-line="192">                <span class="k">if</span> <span class="n">overlap</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">current_chunk</span><span class="p">:</span>
+</span><span data-line="193">                    <span class="c1"># Take last part for overlap</span>
+</span><span data-line="194">                    <span class="n">overlap_text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">current_chunk</span><span class="p">)</span>
+</span><span data-line="195">                    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">overlap_text</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">overlap</span><span class="p">:</span>
+</span><span data-line="196">                        <span class="n">overlap_text</span> <span class="o">=</span> <span class="n">overlap_text</span><span class="p">[</span><span class="o">-</span><span class="n">overlap</span><span class="p">:]</span>
+</span><span data-line="197">                    <span class="n">current_chunk</span> <span class="o">=</span> <span class="p">[</span><span class="n">overlap_text</span><span class="p">,</span> <span class="n">sentence</span><span class="p">]</span>
+</span><span data-line="198">                    <span class="n">current_length</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">overlap_text</span><span class="p">)</span> <span class="o">+</span> <span class="n">sentence_len</span> <span class="o">+</span> <span class="mi">1</span>
+</span><span data-line="199">                <span class="k">else</span><span class="p">:</span>
+</span><span data-line="200">                    <span class="n">current_chunk</span> <span class="o">=</span> <span class="p">[</span><span class="n">sentence</span><span class="p">]</span>
+</span><span data-line="201">                    <span class="n">current_length</span> <span class="o">=</span> <span class="n">sentence_len</span>
+</span><span data-line="202">            <span class="k">else</span><span class="p">:</span>
+</span><span data-line="203">                <span class="n">current_chunk</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sentence</span><span class="p">)</span>
+</span><span data-line="204">                <span class="n">current_length</span> <span class="o">+=</span> <span class="n">sentence_len</span> <span class="o">+</span> <span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">current_chunk</span> <span class="k">else</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="205">
+</span><span data-line="206">        <span class="c1"># Add final chunk</span>
+</span><span data-line="207">        <span class="k">if</span> <span class="n">current_chunk</span><span class="p">:</span>
+</span><span data-line="208">            <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">current_chunk</span><span class="p">))</span>
+</span><span data-line="209">
+</span><span data-line="210">        <span class="k">return</span> <span class="n">chunks</span>
+</span><span data-line="211">
+</span><span data-line="212">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="213">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown strategy: </span><span class="si">{</span><span class="n">strategy</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
 
-</span><span data-line="200">
-</span><span data-line="201">
+</span><span data-line="214">
+</span><span data-line="215">
 <div class="viewcode-block" id="chunk_documents">
 <a class="viewcode-back" href="../../_autosummary/vd.text.html#vd.chunk_documents">[docs]</a>
-</span><span data-line="202"><span class="k">def</span><span class="w"> </span><span class="nf">chunk_documents</span><span class="p">(</span>
-</span><span data-line="203">    <span class="n">documents</span><span class="p">:</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">]],</span>
-</span><span data-line="204">    <span class="n">chunk_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">500</span><span class="p">,</span>
-</span><span data-line="205">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="206">    <span class="n">overlap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">50</span><span class="p">,</span>
-</span><span data-line="207">    <span class="n">strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"chars"</span><span class="p">,</span>
-</span><span data-line="208">    <span class="n">id_template</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"</span><span class="si">{doc_id}</span><span class="s2">_chunk_</span><span class="si">{chunk_num}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="209">    <span class="n">preserve_metadata</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="210"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]]:</span>
-</span><span data-line="211"><span class="w">    </span><span class="sd">"""</span>
-</span><span data-line="212"><span class="sd">    Chunk multiple documents while preserving metadata.</span>
-</span><span data-line="213">
-</span><span data-line="214"><span class="sd">    Parameters</span>
-</span><span data-line="215"><span class="sd">    ----------</span>
-</span><span data-line="216"><span class="sd">    documents : iterator of tuples</span>
-</span><span data-line="217"><span class="sd">        Iterator of (doc_id, text) or (doc_id, text, metadata) tuples</span>
-</span><span data-line="218"><span class="sd">    chunk_size : int</span>
-</span><span data-line="219"><span class="sd">        Size of each chunk</span>
-</span><span data-line="220"><span class="sd">    overlap : int</span>
-</span><span data-line="221"><span class="sd">        Overlap between chunks</span>
-</span><span data-line="222"><span class="sd">    strategy : str</span>
-</span><span data-line="223"><span class="sd">        Chunking strategy (see chunk_text)</span>
-</span><span data-line="224"><span class="sd">    id_template : str</span>
-</span><span data-line="225"><span class="sd">        Template for chunk IDs. Can use {doc_id} and {chunk_num}</span>
-</span><span data-line="226"><span class="sd">    preserve_metadata : bool</span>
-</span><span data-line="227"><span class="sd">        Whether to copy metadata to all chunks</span>
-</span><span data-line="228">
-</span><span data-line="229"><span class="sd">    Yields</span>
-</span><span data-line="230"><span class="sd">    ------</span>
-</span><span data-line="231"><span class="sd">    tuple</span>
-</span><span data-line="232"><span class="sd">        (chunk_id, chunk_text, metadata) tuples</span>
-</span><span data-line="233">
-</span><span data-line="234"><span class="sd">    Examples</span>
-</span><span data-line="235"><span class="sd">    --------</span>
-</span><span data-line="236"><span class="sd">    &gt;&gt;&gt; docs = [('doc1', 'Long text...', {'author': 'Alice'})]</span>
-</span><span data-line="237"><span class="sd">    &gt;&gt;&gt; chunks = list(chunk_documents(docs, chunk_size=20))  # doctest: +SKIP</span>
-</span><span data-line="238"><span class="sd">    &gt;&gt;&gt; len(chunks) &gt;= 1  # doctest: +SKIP</span>
-</span><span data-line="239"><span class="sd">    True</span>
-</span><span data-line="240"><span class="sd">    """</span>
-</span><span data-line="241">    <span class="k">for</span> <span class="n">doc_data</span> <span class="ow">in</span> <span class="n">documents</span><span class="p">:</span>
-</span><span data-line="242">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">doc_data</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
-</span><span data-line="243">            <span class="n">doc_id</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">doc_data</span>
-</span><span data-line="244">            <span class="n">metadata</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="245">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="246">            <span class="n">doc_id</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">metadata</span> <span class="o">=</span> <span class="n">doc_data</span>
+</span><span data-line="216"><span class="k">def</span><span class="w"> </span><span class="nf">chunk_documents</span><span class="p">(</span>
+</span><span data-line="217">    <span class="n">documents</span><span class="p">:</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">]],</span>
+</span><span data-line="218">    <span class="n">chunk_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">500</span><span class="p">,</span>
+</span><span data-line="219">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="220">    <span class="n">overlap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">50</span><span class="p">,</span>
+</span><span data-line="221">    <span class="n">strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"chars"</span><span class="p">,</span>
+</span><span data-line="222">    <span class="n">id_template</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"</span><span class="si">{doc_id}</span><span class="s2">_chunk_</span><span class="si">{chunk_num}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="223">    <span class="n">preserve_metadata</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="224"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]]:</span>
+</span><span data-line="225"><span class="w">    </span><span class="sd">"""</span>
+</span><span data-line="226"><span class="sd">    Chunk multiple documents while preserving metadata.</span>
+</span><span data-line="227">
+</span><span data-line="228"><span class="sd">    Parameters</span>
+</span><span data-line="229"><span class="sd">    ----------</span>
+</span><span data-line="230"><span class="sd">    documents : iterator of tuples</span>
+</span><span data-line="231"><span class="sd">        Iterator of (doc_id, text) or (doc_id, text, metadata) tuples</span>
+</span><span data-line="232"><span class="sd">    chunk_size : int</span>
+</span><span data-line="233"><span class="sd">        Size of each chunk</span>
+</span><span data-line="234"><span class="sd">    overlap : int</span>
+</span><span data-line="235"><span class="sd">        Overlap between chunks</span>
+</span><span data-line="236"><span class="sd">    strategy : str</span>
+</span><span data-line="237"><span class="sd">        Chunking strategy (see chunk_text)</span>
+</span><span data-line="238"><span class="sd">    id_template : str</span>
+</span><span data-line="239"><span class="sd">        Template for chunk IDs. Can use {doc_id} and {chunk_num}</span>
+</span><span data-line="240"><span class="sd">    preserve_metadata : bool</span>
+</span><span data-line="241"><span class="sd">        Whether to copy metadata to all chunks</span>
+</span><span data-line="242">
+</span><span data-line="243"><span class="sd">    Yields</span>
+</span><span data-line="244"><span class="sd">    ------</span>
+</span><span data-line="245"><span class="sd">    tuple</span>
+</span><span data-line="246"><span class="sd">        (chunk_id, chunk_text, metadata) tuples</span>
 </span><span data-line="247">
-</span><span data-line="248">        <span class="c1"># Chunk the text</span>
-</span><span data-line="249">        <span class="n">chunks</span> <span class="o">=</span> <span class="n">chunk_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">chunk_size</span><span class="p">,</span> <span class="n">overlap</span><span class="o">=</span><span class="n">overlap</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">)</span>
-</span><span data-line="250">
-</span><span data-line="251">        <span class="c1"># Yield chunks with IDs and metadata</span>
-</span><span data-line="252">        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">chunks</span><span class="p">):</span>
-</span><span data-line="253">            <span class="n">chunk_id</span> <span class="o">=</span> <span class="n">id_template</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">doc_id</span><span class="o">=</span><span class="n">doc_id</span><span class="p">,</span> <span class="n">chunk_num</span><span class="o">=</span><span class="n">i</span><span class="p">)</span>
-</span><span data-line="254">
-</span><span data-line="255">            <span class="n">chunk_metadata</span> <span class="o">=</span> <span class="n">metadata</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">if</span> <span class="n">preserve_metadata</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="256">            <span class="n">chunk_metadata</span><span class="p">[</span><span class="s2">"chunk_num"</span><span class="p">]</span> <span class="o">=</span> <span class="n">i</span>
-</span><span data-line="257">            <span class="n">chunk_metadata</span><span class="p">[</span><span class="s2">"total_chunks"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">chunks</span><span class="p">)</span>
-</span><span data-line="258">            <span class="n">chunk_metadata</span><span class="p">[</span><span class="s2">"source_doc_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">doc_id</span>
-</span><span data-line="259">
-</span><span data-line="260">            <span class="k">yield</span> <span class="p">(</span><span class="n">chunk_id</span><span class="p">,</span> <span class="n">chunk</span><span class="p">,</span> <span class="n">chunk_metadata</span><span class="p">)</span></div>
-
+</span><span data-line="248"><span class="sd">    Examples</span>
+</span><span data-line="249"><span class="sd">    --------</span>
+</span><span data-line="250"><span class="sd">    &gt;&gt;&gt; docs = [('doc1', 'Long text...', {'author': 'Alice'})]</span>
+</span><span data-line="251"><span class="sd">    &gt;&gt;&gt; chunks = list(chunk_documents(docs, chunk_size=20))  # doctest: +SKIP</span>
+</span><span data-line="252"><span class="sd">    &gt;&gt;&gt; len(chunks) &gt;= 1  # doctest: +SKIP</span>
+</span><span data-line="253"><span class="sd">    True</span>
+</span><span data-line="254"><span class="sd">    """</span>
+</span><span data-line="255">    <span class="k">for</span> <span class="n">doc_data</span> <span class="ow">in</span> <span class="n">documents</span><span class="p">:</span>
+</span><span data-line="256">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">doc_data</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+</span><span data-line="257">            <span class="n">doc_id</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">doc_data</span>
+</span><span data-line="258">            <span class="n">metadata</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="259">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="260">            <span class="n">doc_id</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">metadata</span> <span class="o">=</span> <span class="n">doc_data</span>
 </span><span data-line="261">
-</span><span data-line="262">
+</span><span data-line="262">        <span class="c1"># Chunk the text</span>
+</span><span data-line="263">        <span class="n">chunks</span> <span class="o">=</span> <span class="n">chunk_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">chunk_size</span><span class="p">,</span> <span class="n">overlap</span><span class="o">=</span><span class="n">overlap</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">)</span>
+</span><span data-line="264">
+</span><span data-line="265">        <span class="c1"># Yield chunks with IDs and metadata</span>
+</span><span data-line="266">        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">chunks</span><span class="p">):</span>
+</span><span data-line="267">            <span class="n">chunk_id</span> <span class="o">=</span> <span class="n">id_template</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">doc_id</span><span class="o">=</span><span class="n">doc_id</span><span class="p">,</span> <span class="n">chunk_num</span><span class="o">=</span><span class="n">i</span><span class="p">)</span>
+</span><span data-line="268">
+</span><span data-line="269">            <span class="n">chunk_metadata</span> <span class="o">=</span> <span class="n">metadata</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">if</span> <span class="n">preserve_metadata</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="270">            <span class="n">chunk_metadata</span><span class="p">[</span><span class="s2">"chunk_num"</span><span class="p">]</span> <span class="o">=</span> <span class="n">i</span>
+</span><span data-line="271">            <span class="n">chunk_metadata</span><span class="p">[</span><span class="s2">"total_chunks"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">chunks</span><span class="p">)</span>
+</span><span data-line="272">            <span class="n">chunk_metadata</span><span class="p">[</span><span class="s2">"source_doc_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">doc_id</span>
+</span><span data-line="273">
+</span><span data-line="274">            <span class="k">yield</span> <span class="p">(</span><span class="n">chunk_id</span><span class="p">,</span> <span class="n">chunk</span><span class="p">,</span> <span class="n">chunk_metadata</span><span class="p">)</span></div>
+
+</span><span data-line="275">
+</span><span data-line="276">
 <div class="viewcode-block" id="extract_metadata">
 <a class="viewcode-back" href="../../_autosummary/vd.text.html#vd.extract_metadata">[docs]</a>
-</span><span data-line="263"><span class="k">def</span><span class="w"> </span><span class="nf">extract_metadata</span><span class="p">(</span>
-</span><span data-line="264">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="265">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="266">    <span class="n">extract_title</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="267">    <span class="n">extract_length</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="268">    <span class="n">extract_word_count</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="269">    <span class="n">extract_language</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="270"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="271"><span class="w">    </span><span class="sd">"""</span>
-</span><span data-line="272"><span class="sd">    Extract metadata from text.</span>
-</span><span data-line="273">
-</span><span data-line="274"><span class="sd">    Parameters</span>
-</span><span data-line="275"><span class="sd">    ----------</span>
-</span><span data-line="276"><span class="sd">    text : str</span>
-</span><span data-line="277"><span class="sd">        Text to analyze</span>
-</span><span data-line="278"><span class="sd">    extract_title : bool</span>
-</span><span data-line="279"><span class="sd">        Extract first line as title</span>
-</span><span data-line="280"><span class="sd">    extract_length : bool</span>
-</span><span data-line="281"><span class="sd">        Add text length</span>
-</span><span data-line="282"><span class="sd">    extract_word_count : bool</span>
-</span><span data-line="283"><span class="sd">        Add word count</span>
-</span><span data-line="284"><span class="sd">    extract_language : bool</span>
-</span><span data-line="285"><span class="sd">        Detect language (requires langdetect)</span>
-</span><span data-line="286">
-</span><span data-line="287"><span class="sd">    Returns</span>
-</span><span data-line="288"><span class="sd">    -------</span>
-</span><span data-line="289"><span class="sd">    dict</span>
-</span><span data-line="290"><span class="sd">        Extracted metadata</span>
-</span><span data-line="291">
-</span><span data-line="292"><span class="sd">    Examples</span>
-</span><span data-line="293"><span class="sd">    --------</span>
-</span><span data-line="294"><span class="sd">    &gt;&gt;&gt; text = "My Title\\n\\nThis is the content."</span>
-</span><span data-line="295"><span class="sd">    &gt;&gt;&gt; meta = extract_metadata(text)</span>
-</span><span data-line="296"><span class="sd">    &gt;&gt;&gt; meta['title']</span>
-</span><span data-line="297"><span class="sd">    'My Title'</span>
-</span><span data-line="298"><span class="sd">    &gt;&gt;&gt; meta['char_count']</span>
-</span><span data-line="299"><span class="sd">    30</span>
-</span><span data-line="300"><span class="sd">    """</span>
-</span><span data-line="301">    <span class="n">metadata</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="302">
-</span><span data-line="303">    <span class="k">if</span> <span class="n">extract_title</span><span class="p">:</span>
-</span><span data-line="304">        <span class="n">lines</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="305">        <span class="k">if</span> <span class="n">lines</span><span class="p">:</span>
-</span><span data-line="306">            <span class="n">metadata</span><span class="p">[</span><span class="s2">"title"</span><span class="p">]</span> <span class="o">=</span> <span class="n">lines</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">200</span><span class="p">]</span>  <span class="c1"># Limit title length</span>
-</span><span data-line="307">
-</span><span data-line="308">    <span class="k">if</span> <span class="n">extract_length</span><span class="p">:</span>
-</span><span data-line="309">        <span class="n">metadata</span><span class="p">[</span><span class="s2">"char_count"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="310">
-</span><span data-line="311">    <span class="k">if</span> <span class="n">extract_word_count</span><span class="p">:</span>
-</span><span data-line="312">        <span class="n">metadata</span><span class="p">[</span><span class="s2">"word_count"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-</span><span data-line="313">
-</span><span data-line="314">    <span class="k">if</span> <span class="n">extract_language</span><span class="p">:</span>
-</span><span data-line="315">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="316">            <span class="kn">from</span><span class="w"> </span><span class="nn">langdetect</span><span class="w"> </span><span class="kn">import</span> <span class="n">detect</span>
-</span><span data-line="317">
-</span><span data-line="318">            <span class="k">try</span><span class="p">:</span>
-</span><span data-line="319">                <span class="n">metadata</span><span class="p">[</span><span class="s2">"language"</span><span class="p">]</span> <span class="o">=</span> <span class="n">detect</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="320">            <span class="k">except</span><span class="p">:</span>
-</span><span data-line="321">                <span class="n">metadata</span><span class="p">[</span><span class="s2">"language"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"unknown"</span>
-</span><span data-line="322">        <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
-</span><span data-line="323">            <span class="k">pass</span>
+</span><span data-line="277"><span class="k">def</span><span class="w"> </span><span class="nf">extract_metadata</span><span class="p">(</span>
+</span><span data-line="278">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="279">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="280">    <span class="n">extract_title</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="281">    <span class="n">extract_length</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="282">    <span class="n">extract_word_count</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="283">    <span class="n">extract_language</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="284"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="285"><span class="w">    </span><span class="sd">"""</span>
+</span><span data-line="286"><span class="sd">    Extract metadata from text.</span>
+</span><span data-line="287">
+</span><span data-line="288"><span class="sd">    Parameters</span>
+</span><span data-line="289"><span class="sd">    ----------</span>
+</span><span data-line="290"><span class="sd">    text : str</span>
+</span><span data-line="291"><span class="sd">        Text to analyze</span>
+</span><span data-line="292"><span class="sd">    extract_title : bool</span>
+</span><span data-line="293"><span class="sd">        Extract first line as title</span>
+</span><span data-line="294"><span class="sd">    extract_length : bool</span>
+</span><span data-line="295"><span class="sd">        Add text length</span>
+</span><span data-line="296"><span class="sd">    extract_word_count : bool</span>
+</span><span data-line="297"><span class="sd">        Add word count</span>
+</span><span data-line="298"><span class="sd">    extract_language : bool</span>
+</span><span data-line="299"><span class="sd">        Detect language (requires langdetect)</span>
+</span><span data-line="300">
+</span><span data-line="301"><span class="sd">    Returns</span>
+</span><span data-line="302"><span class="sd">    -------</span>
+</span><span data-line="303"><span class="sd">    dict</span>
+</span><span data-line="304"><span class="sd">        Extracted metadata</span>
+</span><span data-line="305">
+</span><span data-line="306"><span class="sd">    Examples</span>
+</span><span data-line="307"><span class="sd">    --------</span>
+</span><span data-line="308"><span class="sd">    &gt;&gt;&gt; text = "My Title\\n\\nThis is the content."</span>
+</span><span data-line="309"><span class="sd">    &gt;&gt;&gt; meta = extract_metadata(text)</span>
+</span><span data-line="310"><span class="sd">    &gt;&gt;&gt; meta['title']</span>
+</span><span data-line="311"><span class="sd">    'My Title'</span>
+</span><span data-line="312"><span class="sd">    &gt;&gt;&gt; meta['char_count']</span>
+</span><span data-line="313"><span class="sd">    30</span>
+</span><span data-line="314"><span class="sd">    """</span>
+</span><span data-line="315">    <span class="n">metadata</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="316">
+</span><span data-line="317">    <span class="k">if</span> <span class="n">extract_title</span><span class="p">:</span>
+</span><span data-line="318">        <span class="n">lines</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="319">        <span class="k">if</span> <span class="n">lines</span><span class="p">:</span>
+</span><span data-line="320">            <span class="n">metadata</span><span class="p">[</span><span class="s2">"title"</span><span class="p">]</span> <span class="o">=</span> <span class="n">lines</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">200</span><span class="p">]</span>  <span class="c1"># Limit title length</span>
+</span><span data-line="321">
+</span><span data-line="322">    <span class="k">if</span> <span class="n">extract_length</span><span class="p">:</span>
+</span><span data-line="323">        <span class="n">metadata</span><span class="p">[</span><span class="s2">"char_count"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
 </span><span data-line="324">
-</span><span data-line="325">    <span class="k">return</span> <span class="n">metadata</span></div>
-
-</span><span data-line="326">
+</span><span data-line="325">    <span class="k">if</span> <span class="n">extract_word_count</span><span class="p">:</span>
+</span><span data-line="326">        <span class="n">metadata</span><span class="p">[</span><span class="s2">"word_count"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
 </span><span data-line="327">
+</span><span data-line="328">    <span class="k">if</span> <span class="n">extract_language</span><span class="p">:</span>
+</span><span data-line="329">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="330">            <span class="kn">from</span><span class="w"> </span><span class="nn">langdetect</span><span class="w"> </span><span class="kn">import</span> <span class="n">detect</span>
+</span><span data-line="331">
+</span><span data-line="332">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="333">                <span class="n">metadata</span><span class="p">[</span><span class="s2">"language"</span><span class="p">]</span> <span class="o">=</span> <span class="n">detect</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="334">            <span class="k">except</span><span class="p">:</span>
+</span><span data-line="335">                <span class="n">metadata</span><span class="p">[</span><span class="s2">"language"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"unknown"</span>
+</span><span data-line="336">        <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+</span><span data-line="337">            <span class="k">pass</span>
+</span><span data-line="338">
+</span><span data-line="339">    <span class="k">return</span> <span class="n">metadata</span></div>
+
+</span><span data-line="340">
+</span><span data-line="341">
 <div class="viewcode-block" id="normalize_whitespace">
 <a class="viewcode-back" href="../../_autosummary/vd.text.html#vd.normalize_whitespace">[docs]</a>
-</span><span data-line="328"><span class="k">def</span><span class="w"> </span><span class="nf">normalize_whitespace</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="329"><span class="w">    </span><span class="sd">"""</span>
-</span><span data-line="330"><span class="sd">    Normalize whitespace in text.</span>
-</span><span data-line="331">
-</span><span data-line="332"><span class="sd">    Replaces tabs, multiple spaces, and multiple newlines with single versions.</span>
-</span><span data-line="333">
-</span><span data-line="334"><span class="sd">    Parameters</span>
-</span><span data-line="335"><span class="sd">    ----------</span>
-</span><span data-line="336"><span class="sd">    text : str</span>
-</span><span data-line="337"><span class="sd">        Text to normalize</span>
-</span><span data-line="338">
-</span><span data-line="339"><span class="sd">    Returns</span>
-</span><span data-line="340"><span class="sd">    -------</span>
-</span><span data-line="341"><span class="sd">    str</span>
-</span><span data-line="342"><span class="sd">        Normalized text</span>
-</span><span data-line="343">
-</span><span data-line="344"><span class="sd">    Examples</span>
-</span><span data-line="345"><span class="sd">    --------</span>
-</span><span data-line="346"><span class="sd">    &gt;&gt;&gt; normalize_whitespace("Hello\\t\\tWorld  \\n\\n\\nTest")</span>
-</span><span data-line="347"><span class="sd">    'Hello World \\nTest'</span>
-</span><span data-line="348"><span class="sd">    """</span>
-</span><span data-line="349">    <span class="c1"># Replace tabs with spaces</span>
-</span><span data-line="350">    <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span>
-</span><span data-line="351">    <span class="c1"># Collapse multiple spaces</span>
-</span><span data-line="352">    <span class="n">text</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">" +"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
-</span><span data-line="353">    <span class="c1"># Collapse multiple newlines to single</span>
-</span><span data-line="354">    <span class="n">text</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\n+"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
-</span><span data-line="355">    <span class="k">return</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span></div>
-
-</span><span data-line="356">
+</span><span data-line="342"><span class="k">def</span><span class="w"> </span><span class="nf">normalize_whitespace</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="343"><span class="w">    </span><span class="sd">"""</span>
+</span><span data-line="344"><span class="sd">    Normalize whitespace in text.</span>
+</span><span data-line="345">
+</span><span data-line="346"><span class="sd">    Replaces tabs, multiple spaces, and multiple newlines with single versions.</span>
+</span><span data-line="347">
+</span><span data-line="348"><span class="sd">    Parameters</span>
+</span><span data-line="349"><span class="sd">    ----------</span>
+</span><span data-line="350"><span class="sd">    text : str</span>
+</span><span data-line="351"><span class="sd">        Text to normalize</span>
+</span><span data-line="352">
+</span><span data-line="353"><span class="sd">    Returns</span>
+</span><span data-line="354"><span class="sd">    -------</span>
+</span><span data-line="355"><span class="sd">    str</span>
+</span><span data-line="356"><span class="sd">        Normalized text</span>
 </span><span data-line="357">
+</span><span data-line="358"><span class="sd">    Examples</span>
+</span><span data-line="359"><span class="sd">    --------</span>
+</span><span data-line="360"><span class="sd">    &gt;&gt;&gt; normalize_whitespace("Hello\\t\\tWorld  \\n\\n\\nTest")</span>
+</span><span data-line="361"><span class="sd">    'Hello World \\nTest'</span>
+</span><span data-line="362"><span class="sd">    """</span>
+</span><span data-line="363">    <span class="c1"># Replace tabs with spaces</span>
+</span><span data-line="364">    <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span>
+</span><span data-line="365">    <span class="c1"># Collapse multiple spaces</span>
+</span><span data-line="366">    <span class="n">text</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">" +"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="367">    <span class="c1"># Collapse multiple newlines to single</span>
+</span><span data-line="368">    <span class="n">text</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\n+"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="369">    <span class="k">return</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span></div>
+
+</span><span data-line="370">
+</span><span data-line="371">
 <div class="viewcode-block" id="truncate_text">
 <a class="viewcode-back" href="../../_autosummary/vd.text.html#vd.truncate_text">[docs]</a>
-</span><span data-line="358"><span class="k">def</span><span class="w"> </span><span class="nf">truncate_text</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">max_length</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">suffix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"..."</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="359"><span class="w">    </span><span class="sd">"""</span>
-</span><span data-line="360"><span class="sd">    Truncate text to maximum length.</span>
-</span><span data-line="361">
-</span><span data-line="362"><span class="sd">    Parameters</span>
-</span><span data-line="363"><span class="sd">    ----------</span>
-</span><span data-line="364"><span class="sd">    text : str</span>
-</span><span data-line="365"><span class="sd">        Text to truncate</span>
-</span><span data-line="366"><span class="sd">    max_length : int</span>
-</span><span data-line="367"><span class="sd">        Maximum length</span>
-</span><span data-line="368"><span class="sd">    suffix : str</span>
-</span><span data-line="369"><span class="sd">        Suffix to add to truncated text</span>
-</span><span data-line="370">
-</span><span data-line="371"><span class="sd">    Returns</span>
-</span><span data-line="372"><span class="sd">    -------</span>
-</span><span data-line="373"><span class="sd">    str</span>
-</span><span data-line="374"><span class="sd">        Truncated text</span>
+</span><span data-line="372"><span class="k">def</span><span class="w"> </span><span class="nf">truncate_text</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">max_length</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">suffix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"..."</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="373"><span class="w">    </span><span class="sd">"""</span>
+</span><span data-line="374"><span class="sd">    Truncate text to maximum length.</span>
 </span><span data-line="375">
-</span><span data-line="376"><span class="sd">    Examples</span>
-</span><span data-line="377"><span class="sd">    --------</span>
-</span><span data-line="378"><span class="sd">    &gt;&gt;&gt; truncate_text("This is a long text", 10)</span>
-</span><span data-line="379"><span class="sd">    'This is...'</span>
-</span><span data-line="380"><span class="sd">    """</span>
-</span><span data-line="381">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">max_length</span><span class="p">:</span>
-</span><span data-line="382">        <span class="k">return</span> <span class="n">text</span>
-</span><span data-line="383">
-</span><span data-line="384">    <span class="k">return</span> <span class="n">text</span><span class="p">[:</span> <span class="n">max_length</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">suffix</span><span class="p">)]</span> <span class="o">+</span> <span class="n">suffix</span></div>
+</span><span data-line="376"><span class="sd">    Parameters</span>
+</span><span data-line="377"><span class="sd">    ----------</span>
+</span><span data-line="378"><span class="sd">    text : str</span>
+</span><span data-line="379"><span class="sd">        Text to truncate</span>
+</span><span data-line="380"><span class="sd">    max_length : int</span>
+</span><span data-line="381"><span class="sd">        Maximum length</span>
+</span><span data-line="382"><span class="sd">    suffix : str</span>
+</span><span data-line="383"><span class="sd">        Suffix to add to truncated text</span>
+</span><span data-line="384">
+</span><span data-line="385"><span class="sd">    Returns</span>
+</span><span data-line="386"><span class="sd">    -------</span>
+</span><span data-line="387"><span class="sd">    str</span>
+</span><span data-line="388"><span class="sd">        Truncated text</span>
+</span><span data-line="389">
+</span><span data-line="390"><span class="sd">    Examples</span>
+</span><span data-line="391"><span class="sd">    --------</span>
+</span><span data-line="392"><span class="sd">    &gt;&gt;&gt; truncate_text("This is a long text", 10)</span>
+</span><span data-line="393"><span class="sd">    'This is...'</span>
+</span><span data-line="394"><span class="sd">    """</span>
+</span><span data-line="395">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">max_length</span><span class="p">:</span>
+</span><span data-line="396">        <span class="k">return</span> <span class="n">text</span>
+</span><span data-line="397">
+</span><span data-line="398">    <span class="k">return</span> <span class="n">text</span><span class="p">[:</span> <span class="n">max_length</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">suffix</span><span class="p">)]</span> <span class="o">+</span> <span class="n">suffix</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -564,7 +578,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=67bc0999"></script>
+      <script src="../../_static/documentation_options.js?v=c3c48d80"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

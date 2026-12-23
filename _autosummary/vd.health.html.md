@@ -13,7 +13,7 @@ and benchmark performance.
 | [`health_check_backend`](#vd.health.health_check_backend)(backend_name, \*\*config)     | Check if a backend is healthy and accessible.    |
 | [`health_check_collection`](#vd.health.health_check_collection)(collection)                | Check collection health and compute basic stats. |
 
-### vd.health.benchmark_insert(collection, n_documents=100, , text_length=100, batch_size=10)
+### vd.health.benchmark_insert(collection, n_documents=100, `*`, text_length=100, batch_size=10)
 
 Benchmark document insertion performance.
 
@@ -36,7 +36,7 @@ Benchmark document insertion performance.
 >>> results = vd.benchmark_insert(docs, n_documents=50)
 ```
 
-### vd.health.benchmark_search(collection, query, , n_queries=100, limit=10)
+### vd.health.benchmark_search(collection, query, `*`, n_queries=100, limit=10)
 
 Benchmark search performance on a collection.
 
