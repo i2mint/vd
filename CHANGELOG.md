@@ -6,6 +6,10 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/);
 each section corresponds to a git version tag (which is also the release
 published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
+## [0.2.40] - 2026-12-23
+
+- Redis reads past ten rows; plain-float vectors; migrations keep the metric and survive a bad document ([#78](https://github.com/i2mint/vd/pull/78))
+
 ## [0.2.9] - 2026-06-06
 
 ### Added
