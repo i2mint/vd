@@ -43,6 +43,7 @@ from vd.base import (
     Filter,
     SearchResult,
     Vector,
+    _to_float_list,
 )
 from vd.util import register_backend
 
@@ -223,7 +224,7 @@ class FaissCollection(AbstractCollection):
             vec = None
             int_id = col._id_to_int.get(doc_id)
             if col._index is not None and int_id is not None:
-                vec = list(col._index.reconstruct(int_id))
+                vec = _to_float_list(col._index.reconstruct(int_id))
             col._docs[doc_id] = Document(
                 id=d["id"], text=d["text"], vector=vec, metadata=d["metadata"]
             )

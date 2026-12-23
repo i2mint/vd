@@ -359,6 +359,7 @@ class RedisCollection(AbstractCollection):
             Query(f"*=>[KNN {fetch} @embedding $vec AS vd_score]")
             .sort_by("vd_score")
             .return_fields("text", "metadata", "vd_score", "vd_id")
+            .paging(0, fetch)  # without it RediSearch returns ten rows at most
             .dialect(2)
         )
 
@@ -912,6 +913,7 @@ class NativeAsyncRedisCollection(AsyncAbstractCollection):
             Query(f"*=>[KNN {fetch} @embedding $vec AS vd_score]")
             .sort_by("vd_score")
             .return_fields("text", "metadata", "vd_score", "vd_id")
+            .paging(0, fetch)  # without it RediSearch returns ten rows at most
             .dialect(2)
         )
         try:

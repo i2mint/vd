@@ -6,12 +6,18 @@ pgvector server is reachable; these run wherever the ``pgvector`` client is
 installed.
 """
 
+import re
+
 import pytest
 
 pytest.importorskip("pgvector")
 pytest.importorskip("psycopg")
 
-from vd.backends.pgvector import _embedding_to_list  # noqa: E402
+from vd import Document  # noqa: E402
+from vd.backends.pgvector import (  # noqa: E402
+    PgvectorCollection,
+    _embedding_to_list,
+)
 
 
 def test_embedding_to_list_accepts_pgvector_vector():
@@ -26,3 +32,49 @@ def test_embedding_to_list_accepts_numpy_and_sequences():
     assert _embedding_to_list(np.array([1.0, 2.0], dtype="float32")) == [1.0, 2.0]
     assert _embedding_to_list((1, 2)) == [1.0, 2.0]
     assert all(isinstance(x, float) for x in _embedding_to_list([1, 2]))
+
+
+class _FakePostgres:
+    """A connection that keeps what is committed and refuses to index wide vectors.
+
+    As in Postgres, an error aborts the transaction: until a rollback every
+    statement fails, and a commit then keeps nothing.
+    """
+
+    index_limit = 2000
+
+    def __init__(self):
+        self.committed, self.pending, self.aborted = [], [], False
+
+    def execute(self, sql, params=None):
+        if self.aborted:
+            raise RuntimeError("current transaction is aborted")
+        if sql.startswith("SELECT 1 FROM information_schema"):
+            return self
+        width = int(re.search(r"vector\((\d+)\)", str(self.committed + [sql]))[1])
+        if sql.startswith("CREATE INDEX") and width > self.index_limit:
+            self.aborted = True
+            raise RuntimeError("column cannot have more than 2000 dimensions")
+        self.pending.append(sql)
+        return self
+
+    def fetchone(self):
+        return None
+
+    def commit(self):
+        if not self.aborted:
+            self.committed += self.pending
+        self.pending, self.aborted = [], False
+
+    def rollback(self):
+        self.pending, self.aborted = [], False
+
+
+@pytest.mark.parametrize("dimension, indexed", [(3, True), (3072, False)])
+def test_the_table_stays_when_its_index_cannot_be_made(dimension, indexed):
+    conn = _FakePostgres()
+    col = PgvectorCollection("docs", conn)
+    col["a"] = Document(id="a", text="t", vector=[0.5] * dimension)
+    statements = [" ".join(sql.split()[:2]) for sql in conn.committed]
+    expected = ["CREATE TABLE", "CREATE INDEX", "INSERT INTO"]
+    assert statements == [s for s in expected if indexed or s != "CREATE INDEX"]

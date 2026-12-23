@@ -160,6 +160,7 @@ def cmd_validate(args):
 def cmd_migrate(args):
     """Migrate a collection between backends."""
     import vd
+    from vd.migration import _create_or_get_target
 
     # Source
     source_client = vd.connect(args.source_backend)
@@ -167,12 +168,14 @@ def cmd_migrate(args):
 
     # Target
     target_client = vd.connect(args.target_backend)
-    try:
-        target_coll = target_client.create_collection(args.target_collection)
-        print(f"Created target collection: {args.target_collection}")
-    except ValueError:
-        target_coll = target_client.get_collection(args.target_collection)
-        print(f"Using existing target collection: {args.target_collection}")
+    target_coll, created = _create_or_get_target(
+        target_client,
+        args.target_collection,
+        source_coll,
+        preserve_vectors=not args.recompute_vectors,
+    )
+    what = "Created" if created else "Using existing"
+    print(f"{what} target collection: {args.target_collection}")
 
     # Progress callback
     def progress(current, total):

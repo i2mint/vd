@@ -225,3 +225,30 @@ def test_directory_round_trip_keeps_ids_that_differ_only_in_case(tmp_path):
     target = _new_collection()
     import_from_directory(target, tmp_path / "d")
     assert sorted(target) == ["Doc", "_Metadata", "doc"]
+
+
+def test_every_backend_reads_vectors_as_plain_floats(client, tmp_path):
+    """What a backend returns can be written to a file, whatever its client uses."""
+    source = client.create_collection("vd_floats", dimension=2)
+    source["a"] = Document(id="a", text="alpha", vector=[0.5, 0.25])
+    assert {type(x) for x in source["a"].vector} == {float}
+    for fmt in FORMATS:
+        path = _target_path(tmp_path, fmt)
+        assert export_collection(source, path, format=fmt) == 1
+        target = _new_collection()
+        import_collection(target, path)
+        # a backend may store the vector normalised (qdrant does, for cosine)
+        assert target["a"].vector == source["a"].vector
+
+
+def test_a_reloaded_faiss_index_can_be_exported(tmp_path):
+    pytest.importorskip("faiss")
+    with vd.connect("faiss", path=str(tmp_path / "index")) as writer:
+        docs = writer.create_collection("docs", metric="l2")
+        docs["a"] = Document(id="a", text="alpha", vector=[0.5, 0.25])
+    reloaded = vd.connect("faiss", path=str(tmp_path / "index"))["docs"]
+    path = tmp_path / "out.jsonl"
+    assert export_collection(reloaded, path, format="jsonl") == 1
+    target = _new_collection()
+    import_collection(target, path)
+    assert target["a"].vector == [0.5, 0.25]

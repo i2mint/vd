@@ -230,7 +230,9 @@ class PgvectorCollection(AbstractCollection):
         This is a no-op if the table already exists. Index creation is
         best-effort: failure is silently ignored so the adapter still works on
         Postgres builds without HNSW support or without ``maintenance_work_mem``
-        large enough.
+        large enough, and with vectors over the index's limit of 2,000 dimensions
+        (searches then scan the table). The table is committed first, so a failed
+        index never undoes it.
 
         Parameters
         ----------
@@ -247,16 +249,17 @@ class PgvectorCollection(AbstractCollection):
             f"(doc_id text PRIMARY KEY, text text, metadata jsonb, "
             f"embedding vector({int(dimension)}))"
         )
+        self._conn.commit()
+        self._created = True
         try:
             ops = _HNSW_OPS.get(self.metric, "vector_cosine_ops")
             self._conn.execute(
                 f"CREATE INDEX IF NOT EXISTS {_quoted(self.name + '_hnsw_idx')} "
                 f"ON {self._tbl} USING hnsw (embedding {ops})"
             )
+            self._conn.commit()
         except Exception:
-            pass  # HNSW is an optimisation; its absence is not fatal
-        self._conn.commit()
-        self._created = True
+            self._conn.rollback()  # HNSW is an optimisation; its absence is not fatal
 
     # ----- raw primitives --------------------------------------------------- #
 

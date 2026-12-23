@@ -10,7 +10,12 @@ import pytest
 
 import vd
 from vd import Document
-from vd.migration import copy_collection, migrate_client, migrate_collection
+from vd.migration import (
+    _create_or_get_target,
+    copy_collection,
+    migrate_client,
+    migrate_collection,
+)
 
 
 def _fill(collection, n):
@@ -193,3 +198,91 @@ def test_copy_collection_by_name_resolves_through_connect(monkeypatch):
     assert stats["migrated"] == 3
     assert len(shared.get_collection("copy")) == 3
     assert seen == [("memory", {}), ("memory", {"opt": 1})]
+
+
+@pytest.mark.parametrize("metric", ["cosine", "dot", "l2"])
+def test_a_migrated_collection_keeps_its_metric_and_dimension(metric):
+    src_client, dst_client = vd.connect("memory"), vd.connect("memory")
+    source = _fill(src_client.create_collection("docs", metric=metric), 3)
+    migrate_client(src_client, dst_client)
+    target = dst_client.get_collection("docs")
+    assert (target.metric, target.dimension) == (metric, source.dimension)
+
+
+@pytest.mark.parametrize("metric", ["cosine", "dot", "l2"])
+def test_a_copied_collection_ranks_like_its_source(metric):
+    pytest.importorskip("chromadb")
+    source = vd.connect("memory").create_collection("docs", metric=metric)
+    for key, vector in {"near": [1.0, 0.1], "far": [9.0, 0.0], "side": [0.0, 2.0]}.items():
+        source[key] = vd.Document(id=key, text=key, vector=vector)
+    client = vd.connect("chroma")
+    target, created = _create_or_get_target(client, f"copy_{metric}", source)
+    try:
+        assert created
+        migrate_collection(source, target)
+        query = [1.0, 0.0]
+        assert [h["id"] for h in target.search(query)] == [
+            h["id"] for h in source.search(query)
+        ]
+    finally:
+        client.delete_collection(f"copy_{metric}")
+
+
+def test_recomputed_vectors_may_have_another_dimension():
+    src_client = vd.connect("memory")
+    _fill(src_client.create_collection("docs", metric="l2"), 2)
+    dst_client = vd.connect("memory", embedder=lambda text: [1.0, 2.0, 3.0, 4.0, 5.0])
+    stats = migrate_client(src_client, dst_client, preserve_vectors=False)
+    assert stats["errors"] == []
+    target = dst_client.get_collection("docs")
+    assert (target.metric, target.dimension) == ("l2", 5)
+
+
+def test_a_name_the_target_refuses_is_reported_as_such(source):
+    class Refusing:
+        def create_collection(self, name, **config):
+            raise ValueError(f"Invalid name {name!r}")
+
+        def get_collection(self, name):
+            raise KeyError(name)
+
+    with pytest.raises(ValueError, match="Invalid name"):
+        _create_or_get_target(Refusing(), "a b", source)
+
+
+@pytest.mark.parametrize("batch_size", [2, 3, 100])
+def test_one_refused_document_does_not_keep_the_others_out(source, target, batch_size):
+    add_documents = target.add_documents
+    sizes = []
+
+    def picky(docs, **kwargs):
+        docs = list(docs)
+        sizes.append(len(docs))
+        if any(d.id == "d2" for d in docs):
+            raise RuntimeError("d2 is refused")
+        return add_documents(docs, **kwargs)
+
+    target.add_documents = picky
+    calls = []
+    stats = migrate_collection(
+        source, target, batch_size=batch_size, progress_callback=lambda *a: calls.append(a)
+    )
+    assert set(target) == set(source) - {"d2"}
+    assert (stats["migrated"], stats["failed"]) == (4, 1)
+    assert len(stats["errors"]) == 1 and "d2 is refused" in stats["errors"][0]
+    assert max(sizes) <= batch_size
+    assert calls[-1] == (5, 5)
+
+
+def test_a_target_that_is_down_counts_each_document_once(source, target):
+    def boom(docs, **kwargs):
+        raise RuntimeError("target down")
+
+    target.add_documents = boom
+    stats = migrate_collection(source, target, batch_size=2)
+    assert (stats["migrated"], stats["failed"]) == (0, 5)
+    assert stats["errors"] == [
+        "Error in batch: target down",
+        "Error in batch: target down",
+        "Error in final batch: target down",
+    ]

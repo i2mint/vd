@@ -72,6 +72,29 @@ def migrate_collection(
     batch = []
     processed = 0
 
+    def flush(batch, label="batch"):
+        """Write a batch; when it is refused, its documents one by one, so that one bad
+        document does not keep the others out."""
+        try:
+            target_collection.add_documents(batch)
+        except Exception as batch_error:
+            errors = []
+            for doc in batch if len(batch) > 1 else ():
+                try:
+                    target_collection.add_documents([doc])
+                except Exception as e:
+                    errors.append(f"Error migrating {doc.id}: {e}")
+            if len(errors) == len(batch) or len(batch) == 1:  # not one document's fault
+                errors = [f"Error in {label}: {batch_error}"]
+                n_failed = len(batch)
+            else:
+                n_failed = len(errors)
+            stats["errors"].extend(errors)
+            stats["failed"] += n_failed
+            stats["migrated"] += len(batch) - n_failed
+        else:
+            stats["migrated"] += len(batch)
+
     for doc_id in source_collection:
         try:
             # Check if should skip
@@ -96,10 +119,9 @@ def migrate_collection(
 
             # Flush batch
             if len(batch) >= batch_size:
-                target_collection.add_documents(batch)
-                stats["migrated"] += len(batch)
-                processed += len(batch)
-                batch = []
+                full, batch = batch, []
+                flush(full)
+                processed += len(full)
 
                 if progress_callback:
                     progress_callback(processed, stats["total"])
@@ -113,17 +135,39 @@ def migrate_collection(
 
     # Flush remaining
     if batch:
-        try:
-            target_collection.add_documents(batch)
-            stats["migrated"] += len(batch)
-        except Exception as e:
-            stats["failed"] += len(batch)
-            stats["errors"].append(f"Error in final batch: {str(e)}")
+        flush(batch, "final batch")
         processed += len(batch)
         if progress_callback:
             progress_callback(processed, stats["total"])
 
     return stats
+
+
+def _create_or_get_target(
+    client: Client, name: str, source: Collection, *, preserve_vectors: bool = True
+) -> tuple[Collection, bool]:
+    """
+    The collection to migrate ``source`` into, and whether it was created here.
+
+    A new collection gets the source's metric, so that it ranks the same way, and
+    its dimension, unless the vectors are to be recomputed (the target's embedder
+    then decides). An existing collection keeps its own.
+    """
+    config: dict[str, Any] = {}
+    metric = getattr(source, "metric", None)
+    if metric:
+        config["metric"] = metric
+    dimension = getattr(source, "dimension", None)
+    if dimension and preserve_vectors:
+        config["dimension"] = dimension
+    try:
+        return client.create_collection(name, **config), True
+    except ValueError:
+        try:
+            return client.get_collection(name), False
+        except KeyError:
+            pass
+        raise  # not "already exists": the target refused the name or the settings
 
 
 def migrate_client(
@@ -185,11 +229,9 @@ def migrate_client(
             source_coll = source_client.get_collection(coll_name)
 
             # Create or get target collection
-            try:
-                target_coll = target_client.create_collection(coll_name)
-            except ValueError:
-                # Collection exists, get it
-                target_coll = target_client.get_collection(coll_name)
+            target_coll, _ = _create_or_get_target(
+                target_client, coll_name, source_coll, preserve_vectors=preserve_vectors
+            )
 
             # Create progress callback for this collection
             coll_callback = None
@@ -273,10 +315,9 @@ def copy_collection(
             backend_name, coll_name = target
             config = {}
         client = connect(backend_name, **config)
-        try:
-            target_coll = client.create_collection(coll_name)
-        except ValueError:
-            target_coll = client.get_collection(coll_name)
+        target_coll, _ = _create_or_get_target(
+            client, coll_name, source_coll, preserve_vectors=preserve_vectors
+        )
     else:
         target_coll = target
 

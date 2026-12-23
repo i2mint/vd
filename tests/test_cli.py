@@ -215,3 +215,10 @@ def test_cmd_functions_are_callable_directly(shared, capsys):
 
     cli.cmd_stats(Namespace(backend="memory", collection="docs", verbose=False))
     assert "Total documents: 2" in capsys.readouterr().out
+
+
+def test_migrate_keeps_the_metric(shared, monkeypatch, capsys):
+    source = shared.create_collection("far", metric="l2")
+    source["a"] = Document(id="a", text="t", vector=[1.0, 2.0])
+    assert run(monkeypatch, "migrate", "memory", "far", "memory", "copy") == 0
+    assert (shared["copy"].metric, shared["copy"].dimension) == ("l2", 2)

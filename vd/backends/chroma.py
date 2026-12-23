@@ -30,6 +30,7 @@ from vd.base import (
     Filter,
     SearchResult,
     Vector,
+    _to_float_list,
 )
 from vd.filters import SUPPORTED_FILTER_OPERATORS, STRING_OPERATORS
 from vd.util import register_backend
@@ -168,7 +169,7 @@ class ChromaCollection(AbstractCollection):
         return Document(
             id=got["ids"][0],
             text=(got["documents"] or [""])[0] or "",
-            vector=list(embeddings[0])
+            vector=_to_float_list(embeddings[0])
             if embeddings is not None and len(embeddings)
             else None,
             metadata=(got["metadatas"] or [{}])[0] or {},
@@ -358,7 +359,7 @@ class NativeAsyncChromaCollection(AsyncAbstractCollection):
         return Document(
             id=got["ids"][0],
             text=(got["documents"] or [""])[0] or "",
-            vector=list(embeddings[0])
+            vector=_to_float_list(embeddings[0])
             if embeddings is not None and len(embeddings)
             else None,
             metadata=(got["metadatas"] or [{}])[0] or {},
