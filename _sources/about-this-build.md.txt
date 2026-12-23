@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-23 18:00 UTC** from commit <a href="https://github.com/i2mint/vd/commit/b20df65b92899df3830000cab1f4d63beffcf13c"><code>b20df65</code></a> on branch <code>master</code>, for **vd 0.2.39** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-23 18:30 UTC** from commit <a href="https://github.com/i2mint/vd/commit/cd14b3fb4954f60382a31fc3cb2ac068d7346227"><code>cd14b3f</code></a> on branch <code>master</code>, for **vd 0.2.40** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,7 +15,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/vd/commit/b20df65b92899df3830000cab1f4d63beffcf13c"><code>b20df65b92899df3830000cab1f4d63beffcf13c</code></a> |
+| Commit | <a href="https://github.com/i2mint/vd/commit/cd14b3fb4954f60382a31fc3cb2ac068d7346227"><code>cd14b3fb4954f60382a31fc3cb2ac068d7346227</code></a> |
 | Branch | <code>master</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>i2mint/vd</code> |
-| Run | <a href="https://github.com/i2mint/vd/actions/runs/51400756053">51400756053</a> |
+| Run | <a href="https://github.com/i2mint/vd/actions/runs/51407050043">51407050043</a> |
 | Ref | <code>refs/heads/master</code> |
-| Event commit | <code>b20df65b92899df3830000cab1f4d63beffcf13c</code> (in the history of the built commit) |
+| Event commit | <code>cd14b3fb4954f60382a31fc3cb2ac068d7346227</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/vd/0.2.39/">0.2.39</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/vd/0.2.40/">0.2.40</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/vd && cd vd
-git checkout b20df65b92899df3830000cab1f4d63beffcf13c
+git checkout cd14b3fb4954f60382a31fc3cb2ac068d7346227
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

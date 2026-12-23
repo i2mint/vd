@@ -1,4 +1,4 @@
-> built 2026-12-23 18:00 UTC from b20df65 (master) · vd 0.2.39. Details: build_info.json
+> built 2026-12-23 18:30 UTC from cd14b3f (master) · vd 0.2.40. Details: build_info.json
 
 # index.html.md
 
@@ -6328,7 +6328,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 18:00 UTC** from commit b20df65 on branch master, for **vd 0.2.39** (from pyproject.toml).
+This documentation was built on **2026-12-23 18:30 UTC** from commit cd14b3f on branch master, for **vd 0.2.40** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -6337,7 +6337,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | b20df65b92899df3830000cab1f4d63beffcf13c |
+| Commit              | cd14b3fb4954f60382a31fc3cb2ac068d7346227 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -6348,9 +6348,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/vd                                                                     |
-| Run          | 51400756053                                                                   |
+| Run          | 51407050043                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | b20df65b92899df3830000cab1f4d63beffcf13c (in the history of the built commit) |
+| Event commit | cd14b3fb4954f60382a31fc3cb2ac068d7346227 (in the history of the built commit) |
 
 ## Tools
 
@@ -6375,13 +6375,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.2.39, the same as the documented version.
+Latest release: 0.2.40, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/vd && cd vd
-git checkout b20df65b92899df3830000cab1f4d63beffcf13c
+git checkout cd14b3fb4954f60382a31fc3cb2ac068d7346227
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
