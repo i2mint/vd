@@ -13,11 +13,9 @@ import pytest
 pytest.importorskip("pgvector")
 pytest.importorskip("psycopg")
 
+from vd.backends.pgvector import _embedding_to_list  # noqa: E402
+from vd.backends.pgvector import PgvectorCollection  # noqa: E402
 from vd import Document  # noqa: E402
-from vd.backends.pgvector import (  # noqa: E402
-    PgvectorCollection,
-    _embedding_to_list,
-)
 
 
 def test_embedding_to_list_accepts_pgvector_vector():

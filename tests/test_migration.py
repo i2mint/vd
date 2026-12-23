@@ -10,12 +10,8 @@ import pytest
 
 import vd
 from vd import Document
-from vd.migration import (
-    _create_or_get_target,
-    copy_collection,
-    migrate_client,
-    migrate_collection,
-)
+from vd.migration import copy_collection, migrate_client, migrate_collection
+from vd.migration import _create_or_get_target
 
 
 def _fill(collection, n):
