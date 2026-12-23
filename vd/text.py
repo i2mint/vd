@@ -127,6 +127,9 @@ def chunk_text(
     if not text or chunk_size <= 0:
         return []
 
+    if strategy == "words" and not text.strip():
+        return []
+
     steps_by_size = strategy == "words" or (
         strategy == "chars" and not preserve_sentences
     )

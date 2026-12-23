@@ -51,12 +51,28 @@ class _FakePostgres:
             raise RuntimeError("current transaction is aborted")
         if sql.startswith("SELECT 1 FROM information_schema"):
             return self
-        width = int(re.search(r"vector\((\d+)\)", str(self.committed + [sql]))[1])
+        if params and params[0] == "bad":
+            self.aborted = True
+            raise RuntimeError("a refused row")
+        so_far = str([*self.committed, *self.pending, sql])
+        width = int(re.search(r"vector\((\d+)\)", so_far)[1])
         if sql.startswith("CREATE INDEX") and width > self.index_limit:
             self.aborted = True
             raise RuntimeError("column cannot have more than 2000 dimensions")
         self.pending.append(sql)
         return self
+
+    def cursor(self):
+        return self
+
+    __enter__ = cursor
+
+    def __exit__(self, *exc):
+        return None
+
+    def executemany(self, sql, rows):
+        for row in rows:
+            self.execute(sql, row)
 
     def fetchone(self):
         return None
@@ -78,3 +94,15 @@ def test_the_table_stays_when_its_index_cannot_be_made(dimension, indexed):
     statements = [" ".join(sql.split()[:2]) for sql in conn.committed]
     expected = ["CREATE TABLE", "CREATE INDEX", "INSERT INTO"]
     assert statements == [s for s in expected if indexed or s != "CREATE INDEX"]
+
+
+def test_a_refused_row_does_not_block_the_next_ones():
+    conn = _FakePostgres()
+    col = PgvectorCollection("docs", conn)
+    docs = [Document(id=i, text="t", vector=[0.5] * 3) for i in ("bad", "a", "b")]
+    with pytest.raises(RuntimeError, match="a refused row"):
+        col.add_documents(docs)
+    with pytest.raises(RuntimeError, match="a refused row"):
+        col["bad"] = docs[0]
+    col["a"] = docs[1]
+    assert str(conn.committed).count("INSERT") == 1

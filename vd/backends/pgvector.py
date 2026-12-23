@@ -32,7 +32,8 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Callable, Iterable, Iterator, Optional
+from contextlib import contextmanager
+from typing import Any, Callable, Iterable, Iterator, Optional
 
 try:
     import psycopg
@@ -168,6 +169,17 @@ def _embedding_to_list(embedding) -> list[float]:
     return [float(x) for x in embedding]
 
 
+@contextmanager
+def _rolled_back_on_error(conn: Any) -> Iterator[None]:
+    """Roll back when a write is refused: Postgres refuses every later statement of an
+    aborted transaction, so one bad document would block the good ones after it."""
+    try:
+        yield
+    except Exception:
+        conn.rollback()
+        raise
+
+
 class PgvectorCollection(AbstractCollection):
     """
     A ``vd`` collection backed by one Postgres table with a ``vector(N)`` column.
@@ -265,20 +277,21 @@ class PgvectorCollection(AbstractCollection):
 
     def _write(self, doc: Document) -> None:
         self._ensure_table(self.dimension)
-        self._conn.execute(
-            f"INSERT INTO {self._tbl}(doc_id, text, metadata, embedding) "
-            f"VALUES (%s, %s, %s, %s) "
-            f"ON CONFLICT (doc_id) DO UPDATE SET "
-            f"text = EXCLUDED.text, "
-            f"metadata = EXCLUDED.metadata, "
-            f"embedding = EXCLUDED.embedding",
-            [
-                doc.id,
-                doc.text,
-                json.dumps(doc.metadata or {}),
-                doc.vector,
-            ],
-        )
+        with _rolled_back_on_error(self._conn):
+            self._conn.execute(
+                f"INSERT INTO {self._tbl}(doc_id, text, metadata, embedding) "
+                f"VALUES (%s, %s, %s, %s) "
+                f"ON CONFLICT (doc_id) DO UPDATE SET "
+                f"text = EXCLUDED.text, "
+                f"metadata = EXCLUDED.metadata, "
+                f"embedding = EXCLUDED.embedding",
+                [
+                    doc.id,
+                    doc.text,
+                    json.dumps(doc.metadata or {}),
+                    doc.vector,
+                ],
+            )
         self._conn.commit()
 
     def _write_many(self, docs: list[Document]) -> None:
@@ -287,7 +300,7 @@ class PgvectorCollection(AbstractCollection):
             return
         self._ensure_table(self.dimension)
         # executemany is a cursor method in psycopg 3 (not a connection method).
-        with self._conn.cursor() as cur:
+        with _rolled_back_on_error(self._conn), self._conn.cursor() as cur:
             cur.executemany(
                 f"INSERT INTO {self._tbl}(doc_id, text, metadata, embedding) "
                 f"VALUES (%s, %s, %s, %s) "

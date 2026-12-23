@@ -83,13 +83,13 @@ def migrate_collection(
                 try:
                     target_collection.add_documents([doc])
                 except Exception as e:
-                    errors.append(f"Error migrating {doc.id}: {e}")
-            if len(errors) == len(batch) or len(batch) == 1:  # not one document's fault
-                errors = [f"Error in {label}: {batch_error}"]
-                n_failed = len(batch)
+                    errors.append((doc.id, str(e)))
+            n_failed = len(errors) if len(batch) > 1 else 1
+            if n_failed == len(batch) and len({e for _, e in errors}) <= 1:
+                # not one document's fault
+                stats["errors"].append(f"Error in {label}: {batch_error}")
             else:
-                n_failed = len(errors)
-            stats["errors"].extend(errors)
+                stats["errors"].extend(f"Error migrating {i}: {e}" for i, e in errors)
             stats["failed"] += n_failed
             stats["migrated"] += len(batch) - n_failed
         else:

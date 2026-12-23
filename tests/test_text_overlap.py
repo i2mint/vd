@@ -30,3 +30,7 @@ def test_strategies_that_do_not_step_by_size_are_unchanged():
 def test_documents_say_so_too():
     with pytest.raises(ValueError, match="must be smaller"):
         list(chunk_documents([("d", "one two three")], 2, overlap=2, strategy="words"))
+
+
+def test_a_blank_text_has_no_words_whatever_the_sizes():
+    assert chunk_text("  \n", 2, overlap=5, strategy="words") == []
