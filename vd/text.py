@@ -96,7 +96,9 @@ def chunk_text(
     chunk_size : int, default 500
         Target size of each chunk (in characters or tokens depending on strategy)
     overlap : int, default 50
-        Number of characters/tokens to overlap between chunks
+        Number of characters/tokens to overlap between chunks. Must be smaller than
+        ``chunk_size`` where chunks are cut by size (words, or chars without
+        ``preserve_sentences``)
     strategy : str, default 'chars'
         Chunking strategy:
         - 'chars': Character-based chunking
@@ -124,6 +126,18 @@ def chunk_text(
     """
     if not text or chunk_size <= 0:
         return []
+
+    if strategy == "words" and not text.strip():
+        return []
+
+    steps_by_size = strategy == "words" or (
+        strategy == "chars" and not preserve_sentences
+    )
+    if steps_by_size and overlap >= chunk_size:
+        raise ValueError(
+            f"overlap ({overlap}) must be smaller than chunk_size ({chunk_size}): "
+            "each chunk starts chunk_size - overlap after the one before"
+        )
 
     if strategy == "paragraphs":
         # Split on double newlines

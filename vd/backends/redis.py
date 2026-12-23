@@ -75,6 +75,9 @@ from vd.util import register_backend
 # Constants
 # --------------------------------------------------------------------------- #
 
+#: Most rows one RediSearch query may ask for (its default ``MAXSEARCHRESULTS``).
+_MAX_ROWS = 1_000_000
+
 #: Redis key that holds the set of all vd-managed collection names.
 _COLLECTIONS_SET_KEY = "vd:_collections"
 
@@ -359,6 +362,7 @@ class RedisCollection(AbstractCollection):
             Query(f"*=>[KNN {fetch} @embedding $vec AS vd_score]")
             .sort_by("vd_score")
             .return_fields("text", "metadata", "vd_score", "vd_id")
+            .paging(0, min(fetch, _MAX_ROWS))  # by default only ten rows come back
             .dialect(2)
         )
 
@@ -401,7 +405,7 @@ class RedisCollection(AbstractCollection):
         q = (
             Query(f"@text:({escaped})")
             .return_fields("text", "metadata", "vd_id")
-            .paging(0, fetch)
+            .paging(0, min(fetch, _MAX_ROWS))
             .dialect(2)
         )
         try:
@@ -912,6 +916,7 @@ class NativeAsyncRedisCollection(AsyncAbstractCollection):
             Query(f"*=>[KNN {fetch} @embedding $vec AS vd_score]")
             .sort_by("vd_score")
             .return_fields("text", "metadata", "vd_score", "vd_id")
+            .paging(0, min(fetch, _MAX_ROWS))  # by default only ten rows come back
             .dialect(2)
         )
         try:

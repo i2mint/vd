@@ -32,7 +32,8 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Callable, Iterable, Iterator, Optional
+from contextlib import contextmanager
+from typing import Any, Callable, Iterable, Iterator, Optional
 
 try:
     import psycopg
@@ -168,6 +169,17 @@ def _embedding_to_list(embedding) -> list[float]:
     return [float(x) for x in embedding]
 
 
+@contextmanager
+def _rolled_back_on_error(conn: Any) -> Iterator[None]:
+    """Roll back when a write is refused: Postgres refuses every later statement of an
+    aborted transaction, so one bad document would block the good ones after it."""
+    try:
+        yield
+    except Exception:
+        conn.rollback()
+        raise
+
+
 class PgvectorCollection(AbstractCollection):
     """
     A ``vd`` collection backed by one Postgres table with a ``vector(N)`` column.
@@ -230,7 +242,9 @@ class PgvectorCollection(AbstractCollection):
         This is a no-op if the table already exists. Index creation is
         best-effort: failure is silently ignored so the adapter still works on
         Postgres builds without HNSW support or without ``maintenance_work_mem``
-        large enough.
+        large enough, and with vectors over the index's limit of 2,000 dimensions
+        (searches then scan the table). The table is committed first, so a failed
+        index never undoes it.
 
         Parameters
         ----------
@@ -242,40 +256,43 @@ class PgvectorCollection(AbstractCollection):
         # The vector(N) type modifier must be a SQL literal — Postgres rejects
         # a bound parameter there ("type modifiers must be simple constants").
         # int() guards the interpolation; dimension is already an int.
-        self._conn.execute(
-            f"CREATE TABLE IF NOT EXISTS {self._tbl} "
-            f"(doc_id text PRIMARY KEY, text text, metadata jsonb, "
-            f"embedding vector({int(dimension)}))"
-        )
+        with _rolled_back_on_error(self._conn):
+            self._conn.execute(
+                f"CREATE TABLE IF NOT EXISTS {self._tbl} "
+                f"(doc_id text PRIMARY KEY, text text, metadata jsonb, "
+                f"embedding vector({int(dimension)}))"
+            )
+            self._conn.commit()
+        self._created = True
         try:
             ops = _HNSW_OPS.get(self.metric, "vector_cosine_ops")
             self._conn.execute(
                 f"CREATE INDEX IF NOT EXISTS {_quoted(self.name + '_hnsw_idx')} "
                 f"ON {self._tbl} USING hnsw (embedding {ops})"
             )
+            self._conn.commit()
         except Exception:
-            pass  # HNSW is an optimisation; its absence is not fatal
-        self._conn.commit()
-        self._created = True
+            self._conn.rollback()  # HNSW is an optimisation; its absence is not fatal
 
     # ----- raw primitives --------------------------------------------------- #
 
     def _write(self, doc: Document) -> None:
         self._ensure_table(self.dimension)
-        self._conn.execute(
-            f"INSERT INTO {self._tbl}(doc_id, text, metadata, embedding) "
-            f"VALUES (%s, %s, %s, %s) "
-            f"ON CONFLICT (doc_id) DO UPDATE SET "
-            f"text = EXCLUDED.text, "
-            f"metadata = EXCLUDED.metadata, "
-            f"embedding = EXCLUDED.embedding",
-            [
-                doc.id,
-                doc.text,
-                json.dumps(doc.metadata or {}),
-                doc.vector,
-            ],
-        )
+        with _rolled_back_on_error(self._conn):
+            self._conn.execute(
+                f"INSERT INTO {self._tbl}(doc_id, text, metadata, embedding) "
+                f"VALUES (%s, %s, %s, %s) "
+                f"ON CONFLICT (doc_id) DO UPDATE SET "
+                f"text = EXCLUDED.text, "
+                f"metadata = EXCLUDED.metadata, "
+                f"embedding = EXCLUDED.embedding",
+                [
+                    doc.id,
+                    doc.text,
+                    json.dumps(doc.metadata or {}),
+                    doc.vector,
+                ],
+            )
         self._conn.commit()
 
     def _write_many(self, docs: list[Document]) -> None:
@@ -284,7 +301,7 @@ class PgvectorCollection(AbstractCollection):
             return
         self._ensure_table(self.dimension)
         # executemany is a cursor method in psycopg 3 (not a connection method).
-        with self._conn.cursor() as cur:
+        with _rolled_back_on_error(self._conn), self._conn.cursor() as cur:
             cur.executemany(
                 f"INSERT INTO {self._tbl}(doc_id, text, metadata, embedding) "
                 f"VALUES (%s, %s, %s, %s) "
