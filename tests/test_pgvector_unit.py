@@ -41,7 +41,7 @@ class _FakePostgres:
     statement fails, and a commit then keeps nothing.
     """
 
-    index_limit = 2000
+    index_limit, table_limit = 2000, 16_000
 
     def __init__(self):
         self.committed, self.pending, self.aborted = [], [], False
@@ -56,6 +56,9 @@ class _FakePostgres:
             raise RuntimeError("a refused row")
         so_far = str([*self.committed, *self.pending, sql])
         width = int(re.search(r"vector\((\d+)\)", so_far)[1])
+        if sql.startswith("CREATE TABLE") and width > self.table_limit:
+            self.aborted = True
+            raise RuntimeError("dimensions for type vector cannot exceed 16000")
         if sql.startswith("CREATE INDEX") and width > self.index_limit:
             self.aborted = True
             raise RuntimeError("column cannot have more than 2000 dimensions")
@@ -94,6 +97,16 @@ def test_the_table_stays_when_its_index_cannot_be_made(dimension, indexed):
     statements = [" ".join(sql.split()[:2]) for sql in conn.committed]
     expected = ["CREATE TABLE", "CREATE INDEX", "INSERT INTO"]
     assert statements == [s for s in expected if indexed or s != "CREATE INDEX"]
+
+
+def test_a_refused_table_does_not_block_the_next_collection():
+    conn = _FakePostgres()
+    with pytest.raises(RuntimeError, match="cannot exceed 16000"):
+        PgvectorCollection("wide", conn)["a"] = Document(
+            id="a", text="t", vector=[0.5] * 17_000
+        )
+    PgvectorCollection("docs", conn)["a"] = Document(id="a", text="t", vector=[0.5] * 3)
+    assert str(conn.committed).count("INSERT") == 1
 
 
 def test_a_refused_row_does_not_block_the_next_ones():

@@ -144,6 +144,8 @@ class _KnnFT:
         if "LIMIT" in args:
             at = args.index("LIMIT")
             offset, num = int(args[at + 1]), int(args[at + 2])
+        if num > 1_000_000:
+            raise RuntimeError("LIMIT exceeds maximum of 1000000")
         rows = range(50)[offset : offset + num]
         return SimpleNamespace(
             docs=[
@@ -175,6 +177,12 @@ class _KnnRedis:
 def test_search_asks_for_as_many_rows_as_wanted(limit):
     col = RedisCollection("docs", _KnnRedis(_KnnFT), dimension=2)
     assert len(list(col.search([1.0, 0.0], limit=limit))) == limit
+
+
+def test_a_limit_over_what_redis_allows_reads_all_it_can():
+    col = RedisCollection("docs", _KnnRedis(_KnnFT), dimension=2)
+    assert len(list(col.search([1.0, 0.0], limit=2_000_000))) == 50
+    assert len(col._lexical_query("word", limit=2_000_000, filter=None)) == 50
 
 
 def test_a_filtered_search_reads_beyond_the_first_ten_rows():

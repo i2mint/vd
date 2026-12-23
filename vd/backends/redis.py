@@ -405,7 +405,7 @@ class RedisCollection(AbstractCollection):
         q = (
             Query(f"@text:({escaped})")
             .return_fields("text", "metadata", "vd_id")
-            .paging(0, fetch)
+            .paging(0, min(fetch, _MAX_ROWS))
             .dialect(2)
         )
         try:

@@ -256,12 +256,13 @@ class PgvectorCollection(AbstractCollection):
         # The vector(N) type modifier must be a SQL literal — Postgres rejects
         # a bound parameter there ("type modifiers must be simple constants").
         # int() guards the interpolation; dimension is already an int.
-        self._conn.execute(
-            f"CREATE TABLE IF NOT EXISTS {self._tbl} "
-            f"(doc_id text PRIMARY KEY, text text, metadata jsonb, "
-            f"embedding vector({int(dimension)}))"
-        )
-        self._conn.commit()
+        with _rolled_back_on_error(self._conn):
+            self._conn.execute(
+                f"CREATE TABLE IF NOT EXISTS {self._tbl} "
+                f"(doc_id text PRIMARY KEY, text text, metadata jsonb, "
+                f"embedding vector({int(dimension)}))"
+            )
+            self._conn.commit()
         self._created = True
         try:
             ops = _HNSW_OPS.get(self.metric, "vector_cosine_ops")
