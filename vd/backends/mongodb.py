@@ -64,7 +64,7 @@ except ImportError as e:  # pragma: no cover
         "Install with: pip install pymongo"
     ) from e
 
-from vd.backends._helpers import apply_client_filter, overfetch_limit
+from vd.backends._helpers import filtered_search, filtered_search_async
 from vd.base import (
     AbstractClient,
     AbstractCollection,
@@ -85,6 +85,9 @@ _DEFAULT_VECTOR_INDEX = "vector_index"
 
 #: Minimum numCandidates for $vectorSearch; Atlas requires numCandidates >= limit.
 _MIN_NUM_CANDIDATES = 100
+
+#: Most ``numCandidates`` (and so most hits) that Atlas allows for one query.
+_MAX_NUM_CANDIDATES = 10_000
 
 #: Multiplier applied to ``limit`` when computing ``numCandidates``.
 _CANDIDATES_MULTIPLIER = 10
@@ -113,6 +116,12 @@ _GONE_INDEX_STATUSES = frozenset({"DOES_NOT_EXIST", "DELETING"})
 # ---------------------------------------------------------------------------
 
 
+def _most(search_options: dict) -> int:
+    """The most hits one query may ask for: no more than its ``numCandidates``."""
+    asked = search_options.get("num_candidates", _MAX_NUM_CANDIDATES)
+    return min(int(asked), _MAX_NUM_CANDIDATES)
+
+
 def _build_vector_search_pipeline(
     vector: Vector,
     *,
@@ -132,13 +141,14 @@ def _build_vector_search_pipeline(
     Metadata filtering is **not** done here. Atlas ``$vectorSearch`` can only
     pre-filter on fields explicitly declared as ``filter`` fields in the index
     definition — but ``vd``'s filter language is open-ended, so filtering is
-    applied client-side (over-fetch, then :func:`apply_client_filter`), exactly
+    applied client-side (:func:`~vd.backends._helpers.filtered_search`), exactly
     as the pgvector / redis / weaviate / milvus adapters do. This keeps filter
     semantics identical across every backend.
 
     The ``numCandidates`` parameter controls the candidate pool. Atlas requires
     ``numCandidates >= limit``; we use
-    ``max(limit * _CANDIDATES_MULTIPLIER, _MIN_NUM_CANDIDATES)``.
+    ``max(limit * _CANDIDATES_MULTIPLIER, _MIN_NUM_CANDIDATES)``, up to the
+    ``_MAX_NUM_CANDIDATES`` that Atlas allows.
 
     Parameters
     ----------
@@ -156,6 +166,7 @@ def _build_vector_search_pipeline(
         A two-stage aggregation pipeline.
     """
     num_candidates = max(limit * _CANDIDATES_MULTIPLIER, _MIN_NUM_CANDIDATES)
+    num_candidates = max(limit, min(num_candidates, _MAX_NUM_CANDIDATES))
     return [
         {
             "$vectorSearch": {
@@ -504,25 +515,26 @@ class MongoDBCollection(AbstractCollection):
         # Over-fetch when filtering, then filter client-side — Atlas can only
         # pre-filter on index-declared fields, so the canonical vd evaluator is
         # applied locally (identical to every other server-backed adapter).
-        fetch = overfetch_limit(limit, filter)
-        pipeline = _build_vector_search_pipeline(vector, limit=fetch, index=index)
+        def candidates(fetch):
+            pipeline = _build_vector_search_pipeline(vector, limit=fetch, index=index)
 
-        # Allow callers to override numCandidates via kwargs.
-        if "num_candidates" in kwargs:
-            pipeline[0]["$vectorSearch"]["numCandidates"] = int(
-                kwargs["num_candidates"]
-            )
+            # Allow callers to override numCandidates via kwargs.
+            if "num_candidates" in kwargs:
+                pipeline[0]["$vectorSearch"]["numCandidates"] = int(
+                    kwargs["num_candidates"]
+                )
 
-        results = [
-            {
-                "id": raw["_id"],
-                "text": raw.get("text", ""),
-                "score": raw.get("score", 0.0),
-                "metadata": raw.get("metadata", {}),
-            }
-            for raw in self._coll.aggregate(pipeline)
-        ]
-        return apply_client_filter(results, filter, limit=limit)
+            return [
+                {
+                    "id": raw["_id"],
+                    "text": raw.get("text", ""),
+                    "score": raw.get("score", 0.0),
+                    "metadata": raw.get("metadata", {}),
+                }
+                for raw in self._coll.aggregate(pipeline)
+            ]
+
+        return filtered_search(candidates, filter, limit=limit, most=_most(kwargs))
 
 
 # ---------------------------------------------------------------------------
@@ -968,24 +980,27 @@ class NativeAsyncMongoDBCollection(AsyncAbstractCollection):
         index = kwargs.get("index", self._vector_index)
         if index == self._vector_index:
             await self._ensure_search_index()
-        pipeline = _build_vector_search_pipeline(
-            vector, limit=overfetch_limit(limit, filter), index=index
+
+        async def candidates(fetch):
+            pipeline = _build_vector_search_pipeline(vector, limit=fetch, index=index)
+            if "num_candidates" in kwargs:
+                pipeline[0]["$vectorSearch"]["numCandidates"] = int(
+                    kwargs["num_candidates"]
+                )
+            cursor = await self._coll.aggregate(pipeline)
+            return [
+                {
+                    "id": raw["_id"],
+                    "text": raw.get("text", ""),
+                    "score": raw.get("score", 0.0),
+                    "metadata": raw.get("metadata", {}),
+                }
+                async for raw in cursor
+            ]
+
+        return await filtered_search_async(
+            candidates, filter, limit=limit, most=_most(kwargs)
         )
-        if "num_candidates" in kwargs:
-            pipeline[0]["$vectorSearch"]["numCandidates"] = int(
-                kwargs["num_candidates"]
-            )
-        cursor = await self._coll.aggregate(pipeline)
-        results = [
-            {
-                "id": raw["_id"],
-                "text": raw.get("text", ""),
-                "score": raw.get("score", 0.0),
-                "metadata": raw.get("metadata", {}),
-            }
-            async for raw in cursor
-        ]
-        return list(apply_client_filter(results, filter, limit=limit))
 
 
 class NativeAsyncMongoDBClient(AsyncAbstractClient):

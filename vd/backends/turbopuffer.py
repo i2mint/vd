@@ -26,9 +26,8 @@ dominate.
   product distance metric; see :data:`_METRIC_MAP` for the note).
 - Filtering is done *client-side*: turbopuffer supports its own attribute
   filter language, but the mapping is non-trivial. Rather than translating
-  the canonical ``vd`` filter AST, this adapter over-fetches candidates via
-  :func:`~vd.backends._helpers.overfetch_limit` and then applies the
-  canonical evaluator with :func:`~vd.backends._helpers.apply_client_filter`.
+  the canonical ``vd`` filter AST, this adapter fetches candidates until enough
+  of them match (:func:`~vd.backends._helpers.filtered_search`).
   This means the entire ``vd`` filter language works, at the cost of
   slightly higher latency when a filter is present on large namespaces.
 
@@ -49,8 +48,7 @@ except ImportError as e:  # pragma: no cover
     ) from e
 
 from vd.backends._helpers import (
-    apply_client_filter,
-    overfetch_limit,
+    filtered_search,
     score_from_distance,
 )
 from vd.base import (
@@ -89,6 +87,9 @@ _VD_METRIC: dict[str, str] = {"cosine_distance": "cosine", "euclidean_squared": 
 
 #: Default turbopuffer region.
 _DEFAULT_REGION = "gcp-us-central1"
+
+#: Most rows that turbopuffer returns for one query.
+_MAX_TOP_K = 10_000
 
 
 # --------------------------------------------------------------------------- #
@@ -428,21 +429,21 @@ class TurbopufferCollection(AbstractCollection):
         -------
         list of SearchResult
         """
-        fetch = overfetch_limit(limit, filter)
-        # NOTE: turbopuffer v2 query signature:
-        #   ns.query(rank_by=("vector", "ANN", query_vector), top_k=N,
-        #            include_attributes=True, ...)
-        response = self._ns.query(
-            rank_by=("vector", "ANN", vector),
-            top_k=fetch,
-            include_attributes=True,
-            **kwargs,
-        )
-        rows = list(response) if response is not None else []
-        raw_results = [
-            _result_to_search_result(row, metric=self.metric) for row in rows
-        ]
-        return apply_client_filter(raw_results, filter, limit=limit)
+
+        def candidates(fetch):
+            # NOTE: turbopuffer v2 query signature:
+            #   ns.query(rank_by=("vector", "ANN", query_vector), top_k=N,
+            #            include_attributes=True, ...)
+            response = self._ns.query(
+                rank_by=("vector", "ANN", vector),
+                top_k=fetch,
+                include_attributes=True,
+                **kwargs,
+            )
+            rows = list(response) if response is not None else []
+            return [_result_to_search_result(row, metric=self.metric) for row in rows]
+
+        return filtered_search(candidates, filter, limit=limit, most=_MAX_TOP_K)
 
 
 # --------------------------------------------------------------------------- #

@@ -57,7 +57,8 @@ except ImportError as e:  # pragma: no cover
     ) from e
 
 from vd.backends._helpers import (
-    apply_client_filter,
+    filtered_search,
+    filtered_search_async,
     overfetch_limit,
     score_from_distance,
 )
@@ -355,27 +356,30 @@ class RedisCollection(AbstractCollection):
         if not _index_exists(self._redis, self._index_name):
             return []
 
-        fetch = overfetch_limit(limit, filter)
         query_bytes = _to_float32_bytes(vector)
 
-        q = (
-            Query(f"*=>[KNN {fetch} @embedding $vec AS vd_score]")
-            .sort_by("vd_score")
-            .return_fields("text", "metadata", "vd_score", "vd_id")
-            .paging(0, min(fetch, _MAX_ROWS))  # by default only ten rows come back
-            .dialect(2)
-        )
-
-        try:
-            response = self._redis.ft(self._index_name).search(
-                q, query_params={"vec": query_bytes}
+        def candidates(fetch):
+            q = (
+                Query(f"*=>[KNN {fetch} @embedding $vec AS vd_score]")
+                .sort_by("vd_score")
+                .return_fields("text", "metadata", "vd_score", "vd_id")
+                .paging(0, min(fetch, _MAX_ROWS))  # by default only ten rows come back
+                .dialect(2)
             )
-        except Exception:
-            # Index may exist structurally but contain no vectors yet.
-            return []
 
-        results = _docs_to_results(response.docs, self.metric)
-        return apply_client_filter(results, filter, limit=limit)
+            try:
+                response = self._redis.ft(self._index_name).search(
+                    q, query_params={"vec": query_bytes}
+                )
+            except Exception:
+                if fetch > overfetch_limit(limit, filter):  # it answered before
+                    raise
+                # Index may exist structurally but contain no vectors yet.
+                return []
+
+            return _docs_to_results(response.docs, self.metric)
+
+        return filtered_search(candidates, filter, limit=limit)
 
     # ----- native hybrid via RediSearch BM25 + dense, fused client-side --- #
 
@@ -397,36 +401,41 @@ class RedisCollection(AbstractCollection):
         del kwargs
         if not _index_exists(self._redis, self._index_name):
             return []
-        fetch = overfetch_limit(limit, filter)
         # Escape RediSearch query-language special characters; keep tokens.
         escaped = _escape_redisearch_query(text)
         if not escaped:
             return []
-        q = (
-            Query(f"@text:({escaped})")
-            .return_fields("text", "metadata", "vd_id")
-            .paging(0, min(fetch, _MAX_ROWS))
-            .dialect(2)
-        )
-        try:
-            response = self._redis.ft(self._index_name).search(q)
-        except Exception:
-            return []
-        results: list[SearchResult] = []
-        for doc in response.docs:
-            try:
-                metadata = json.loads(getattr(doc, "metadata", "{}") or "{}")
-            except (json.JSONDecodeError, TypeError):
-                metadata = {}
-            results.append(
-                {
-                    "id": getattr(doc, "vd_id", ""),
-                    "text": getattr(doc, "text", ""),
-                    "score": 0.0,  # RRF fuser uses ranks, not raw scores.
-                    "metadata": metadata,
-                }
+
+        def candidates(fetch):
+            q = (
+                Query(f"@text:({escaped})")
+                .return_fields("text", "metadata", "vd_id")
+                .paging(0, min(fetch, _MAX_ROWS))
+                .dialect(2)
             )
-        return list(apply_client_filter(results, filter, limit=limit))
+            try:
+                response = self._redis.ft(self._index_name).search(q)
+            except Exception:
+                if fetch > overfetch_limit(limit, filter):
+                    raise
+                return []
+            results: list[SearchResult] = []
+            for doc in response.docs:
+                try:
+                    metadata = json.loads(getattr(doc, "metadata", "{}") or "{}")
+                except (json.JSONDecodeError, TypeError):
+                    metadata = {}
+                results.append(
+                    {
+                        "id": getattr(doc, "vd_id", ""),
+                        "text": getattr(doc, "text", ""),
+                        "score": 0.0,  # RRF fuser uses ranks, not raw scores.
+                        "metadata": metadata,
+                    }
+                )
+            return results
+
+        return filtered_search(candidates, filter, limit=limit)
 
     def hybrid_search(
         self,
@@ -911,25 +920,26 @@ class NativeAsyncRedisCollection(AsyncAbstractCollection):
     ) -> list[SearchResult]:
         if not await _index_exists_async(self._redis, self._index_name):
             return []
-        fetch = overfetch_limit(limit, filter)
-        q = (
-            Query(f"*=>[KNN {fetch} @embedding $vec AS vd_score]")
-            .sort_by("vd_score")
-            .return_fields("text", "metadata", "vd_score", "vd_id")
-            .paging(0, min(fetch, _MAX_ROWS))  # by default only ten rows come back
-            .dialect(2)
-        )
-        try:
-            response = await self._redis.ft(self._index_name).search(
-                q, query_params={"vec": _to_float32_bytes(vector)}
+
+        async def candidates(fetch):
+            q = (
+                Query(f"*=>[KNN {fetch} @embedding $vec AS vd_score]")
+                .sort_by("vd_score")
+                .return_fields("text", "metadata", "vd_score", "vd_id")
+                .paging(0, min(fetch, _MAX_ROWS))  # by default only ten rows come back
+                .dialect(2)
             )
-        except Exception:
-            return []
-        return list(
-            apply_client_filter(
-                _docs_to_results(response.docs, self.metric), filter, limit=limit
-            )
-        )
+            try:
+                response = await self._redis.ft(self._index_name).search(
+                    q, query_params={"vec": _to_float32_bytes(vector)}
+                )
+            except Exception:
+                if fetch > overfetch_limit(limit, filter):
+                    raise
+                return []
+            return _docs_to_results(response.docs, self.metric)
+
+        return await filtered_search_async(candidates, filter, limit=limit)
 
 
 class NativeAsyncRedisClient(AsyncAbstractClient):

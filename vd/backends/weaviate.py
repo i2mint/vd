@@ -23,7 +23,7 @@ This adapter maps the ``vd`` facade onto Weaviate v4's collection model:
   JSON string because vd's canonical metadata filter is evaluated client-side
   (Weaviate's typed filter builder cannot operate on arbitrary JSON fields
   without a fixed schema per key). The adapter over-fetches and calls
-  ``apply_client_filter`` exactly like the FAISS backend.
+  ``filtered_search`` exactly like the FAISS backend.
 - Each document is given a deterministic UUID5 from its vd id
   (``uuid.uuid5(uuid.NAMESPACE_OID, doc_id)``), so ``_write`` is always an
   idempotent upsert: insert on first write, replace on subsequent writes.
@@ -62,8 +62,8 @@ except ImportError as e:  # pragma: no cover
     ) from e
 
 from vd.backends._helpers import (
-    apply_client_filter,
-    overfetch_limit,
+    filtered_search,
+    filtered_search_async,
     score_from_distance,
 )
 from vd.base import (
@@ -88,6 +88,9 @@ _TEXT_PROP = "text"
 
 #: Weaviate property that stores the metadata dict as a JSON string.
 _META_PROP = "metadata_json"
+
+#: Most hits one query may ask for (Weaviate's default ``QUERY_MAXIMUM_RESULTS``).
+_MAX_RESULTS = 10_000
 
 #: vd metric -> Weaviate vector distance.  Only used to set the collection's
 #: index config at creation time; actual score conversion uses score_from_distance.
@@ -411,24 +414,25 @@ class WeaviateCollection(AbstractCollection):
 
         Weaviate's native filter builder works on typed schema properties;
         because vd stores all metadata in a single JSON string, filtering is
-        done client-side: over-fetch ``overfetch_limit`` candidates, then call
-        :func:`~vd.backends._helpers.apply_client_filter`.
+        done client-side, by :func:`~vd.backends._helpers.filtered_search`.
         """
         from weaviate.classes.query import MetadataQuery
 
-        fetch = overfetch_limit(limit, filter)
         wcol = self._wcol()
-        response = wcol.query.near_vector(
-            near_vector=vector,
-            limit=fetch,
-            return_metadata=MetadataQuery(distance=True),
-            include_vector=False,
-            **kwargs,
-        )
-        raw_results = [
-            _result_from_object(obj, metric=self.metric) for obj in response.objects
-        ]
-        return apply_client_filter(raw_results, filter, limit=limit)
+
+        def candidates(fetch):
+            response = wcol.query.near_vector(
+                near_vector=vector,
+                limit=fetch,
+                return_metadata=MetadataQuery(distance=True),
+                include_vector=False,
+                **kwargs,
+            )
+            return [
+                _result_from_object(obj, metric=self.metric) for obj in response.objects
+            ]
+
+        return filtered_search(candidates, filter, limit=limit, most=_MAX_RESULTS)
 
     # ----- native hybrid via Weaviate BM25 + dense, fused client-side ------ #
 
@@ -448,31 +452,34 @@ class WeaviateCollection(AbstractCollection):
         on vd's JSON-stringified metadata field).
         """
         del kwargs  # unused; bm25 call below has no pass-through knobs
-        fetch = overfetch_limit(limit, filter)
         wcol = self._wcol()
-        response = wcol.query.bm25(
-            query=text,
-            limit=fetch,
-        )
-        raw_results: list[SearchResult] = []
-        for obj in response.objects:
-            props = obj.properties or {}
-            metadata = {}
-            try:
-                metadata = json.loads(props.get(_META_PROP, "") or "{}")
-            except (TypeError, ValueError):
-                metadata = {}
-            raw_results.append(
-                {
-                    "id": props.get(_VD_ID_PROP, str(obj.uuid)),
-                    "text": props.get(_TEXT_PROP, ""),
-                    # BM25 score available via metadata.score if requested;
-                    # the fuser uses ranks not raw scores, so leave as 0.
-                    "score": 0.0,
-                    "metadata": metadata,
-                }
+
+        def candidates(fetch):
+            response = wcol.query.bm25(
+                query=text,
+                limit=fetch,
             )
-        return list(apply_client_filter(raw_results, filter, limit=limit))
+            raw_results: list[SearchResult] = []
+            for obj in response.objects:
+                props = obj.properties or {}
+                metadata = {}
+                try:
+                    metadata = json.loads(props.get(_META_PROP, "") or "{}")
+                except (TypeError, ValueError):
+                    metadata = {}
+                raw_results.append(
+                    {
+                        "id": props.get(_VD_ID_PROP, str(obj.uuid)),
+                        "text": props.get(_TEXT_PROP, ""),
+                        # BM25 score available via metadata.score if requested;
+                        # the fuser uses ranks not raw scores, so leave as 0.
+                        "score": 0.0,
+                        "metadata": metadata,
+                    }
+                )
+            return raw_results
+
+        return filtered_search(candidates, filter, limit=limit, most=_MAX_RESULTS)
 
     def hybrid_search(
         self,
@@ -881,15 +888,21 @@ class NativeAsyncWeaviateCollection(AsyncAbstractCollection):
     ) -> list[SearchResult]:
         from weaviate.classes.query import MetadataQuery
 
-        response = await self.native.query.near_vector(
-            near_vector=vector,
-            limit=overfetch_limit(limit, filter),
-            return_metadata=MetadataQuery(distance=True),
-            include_vector=False,
-            **kwargs,
+        async def candidates(fetch):
+            response = await self.native.query.near_vector(
+                near_vector=vector,
+                limit=fetch,
+                return_metadata=MetadataQuery(distance=True),
+                include_vector=False,
+                **kwargs,
+            )
+            return [
+                _result_from_object(o, metric=self.metric) for o in response.objects
+            ]
+
+        return await filtered_search_async(
+            candidates, filter, limit=limit, most=_MAX_RESULTS
         )
-        raw = [_result_from_object(o, metric=self.metric) for o in response.objects]
-        return list(apply_client_filter(raw, filter, limit=limit))
 
 
 class NativeAsyncWeaviateClient(AsyncAbstractClient):

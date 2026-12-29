@@ -190,3 +190,29 @@ def test_score_from_distance_helper_matches_documented_table():
     assert score_from_distance(0.0, "l2") == 1.0
     assert score_from_distance(1.0, "l2") == pytest.approx(0.5)
     assert score_from_distance(9.0, "l2") == pytest.approx(0.1)
+
+
+def test_dot_ranks_by_inner_product_and_not_by_distance(client):
+    vectors = {
+        "long": [10.0, 0.0],
+        "near": [1.0, 0.1],
+        "zero": [0.0, 0.0],
+        "away": [-3.0, 1.0],
+    }
+    collection = client.create_collection("products", dimension=2, metric="dot")
+    for key, vector in vectors.items():
+        collection[key] = Document(id=key, text=key, vector=vector)
+    hits = list(collection.search([1.0, 0.0], limit=4))
+    assert [hit["id"] for hit in hits] == ["long", "near", "zero", "away"]
+    scores = [hit["score"] for hit in hits]
+    zero = 0.0 if client.backend_name == "sqlite_vec" else scores[2]
+    assert [x - zero for x in scores] == pytest.approx([10.0, 1.0, 0.0, -3.0], abs=1e-5)
+
+
+def test_a_new_collection_has_no_document_to_read_or_drop(client):
+    collection = client.create_collection("fresh")
+    assert "a" not in collection
+    with pytest.raises(KeyError):
+        collection["a"]
+    with pytest.raises(KeyError):
+        del collection["a"]
