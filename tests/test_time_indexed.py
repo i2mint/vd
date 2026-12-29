@@ -285,3 +285,207 @@ def test_custom_ts_field():
     tic = TimeIndexedCollection(base, ts_field="event_time")
     tic["a"] = Document(id="a", text="x", metadata={"event_time": "2025-03-13"})
     assert [d.id for d in tic.query_window()] == ["a"]
+
+
+# ---------------------------------------------------------------------------
+# Windows on every backend, and in every time zone
+# ---------------------------------------------------------------------------
+
+STAMPS = {
+    "early": "2025-03-13T09:00:00Z",
+    "paris": "2025-03-14T00:30:00+01:00",  # 23:30 UTC, the day before
+    "tokyo": datetime(2025, 3, 14, 8, 59, tzinfo=timezone(timedelta(hours=9))),
+    "later": "2025-03-14T08:00:00",
+}
+DAY = {"start": "2025-03-13", "end": "2025-03-14"}
+
+
+def _doc(key, ts, **metadata):
+    return Document(
+        id=key, text=key, vector=[1.0, 0.0], metadata={"ts": ts, **metadata}
+    )
+
+
+def _ids(hits):
+    return sorted(hit["id"] for hit in hits)
+
+
+def test_search_window_on_every_backend(client):
+    news = TimeIndexedCollection(client.create_collection("news", dimension=2))
+    for key, ts in STAMPS.items():
+        news[key] = _doc(key, ts, kind="a" if key == "tokyo" else "b")
+    assert _ids(news.search_window([1.0, 0.0], **DAY)) == ["early", "paris", "tokyo"]
+    assert _ids(news.search_window([1.0, 0.0], start=DAY["end"])) == ["later"]
+    hits = news.search_window([1.0, 0.0], filt={"kind": "a"}, **DAY)
+    assert _ids(hits) == ["tokyo"]
+    assert _ids(news.search_window([1.0, 0.0])) == sorted(STAMPS)
+
+
+def test_a_stored_time_is_utc_text_and_a_number(tic):
+    tic["p"] = ("x", {"ts": "2025-03-13T10:00:00+01:00"})
+    assert tic["p"].metadata == {
+        "ts": "2025-03-13T09:00:00+00:00",
+        "ts_epoch": 1741856400.0,
+    }
+
+
+def _old_collection(name="old"):
+    """What the wrapper stored before it stored numbers."""
+    base = connect("memory").create_collection(name)
+    base["a"] = _doc("a", "2025-03-13T09:00:00+00:00")
+    base["b"] = _doc("b", "2025-03-14T09:00:00+00:00")
+    return base
+
+
+def test_documents_stored_without_the_number_are_still_found():
+    tic = TimeIndexedCollection(_old_collection())
+    assert _ids(tic.search_window([1.0, 0.0], **DAY)) == ["a"]
+    tic["c"] = _doc("c", "2025-03-13T10:00:00")  # old and new documents together
+    assert _ids(tic.search_window([1.0, 0.0], **DAY)) == ["a", "c"]
+
+
+def test_reindex_writes_the_number_when_asked():
+    base = _old_collection()
+    tic = TimeIndexedCollection(base)
+    tic.reindex()
+    assert "ts_epoch" not in base["a"].metadata
+    tic.reindex(write=True)
+    assert base["a"].metadata["ts_epoch"] == 1741856400.0
+    assert list(base["a"].vector) == [1.0, 0.0]
+    assert _ids(tic.search_window([1.0, 0.0], **DAY)) == ["a"]
+
+
+def test_the_field_of_the_number_can_be_named():
+    base = connect("memory").create_collection("named")
+    tic = TimeIndexedCollection(base, epoch_field="seconds")
+    tic["a"] = _doc("a", "2025-03-13T09:00:00", ts_epoch="mine")
+    assert base["a"].metadata["ts_epoch"] == "mine"
+    assert base["a"].metadata["seconds"] == 1741856400.0
+
+
+def test_documents_written_behind_the_wrapper_are_found(client):
+    base = client.create_collection("direct", dimension=2)
+    news = TimeIndexedCollection(base)
+    news["a"] = _doc("a", "2025-03-13T09:00:00")
+    base["b"] = _doc("b", "2025-03-14T00:30:00+01:00")  # 23:30 UTC, the day before
+    base["c"] = _doc("c", "2025-03-14T09:00:00")
+    assert _ids(news.search_window([1.0, 0.0], **DAY)) == ["a", "b"]
+    news.reindex(write=True)
+    assert base["b"].metadata["ts"] == "2025-03-14T00:30:00+01:00"
+    assert _ids(news.search_window([1.0, 0.0], **DAY)) == ["a", "b"]
+    del base["b"]
+    assert _ids(news.search_window([1.0, 0.0], **DAY)) == ["a"]
+
+
+def test_a_custom_parser_reads_its_own_format_and_what_was_stored():
+    def day_first(ts):
+        return datetime.strptime(ts, "%d/%m/%Y")
+
+    base = connect("memory").create_collection("days")
+    base["old"] = _doc("old", "13/03/2025")
+    tic = TimeIndexedCollection(base, ts_parser=day_first)
+    tic["new"] = _doc("new", "13/03/2025")
+    tic.reindex(write=True)
+    assert base["old"].metadata["ts"] == "13/03/2025"
+    again = TimeIndexedCollection(base, ts_parser=day_first)
+    assert {d.id for d in again.query_window(**DAY)} == {"old", "new"}
+    assert _ids(again.search_window([1.0, 0.0], **DAY)) == ["new", "old"]
+
+
+def test_the_last_hours_of_the_calendar_are_a_time(tic):
+    tic["end"] = ("x", {"ts": "9999-12-31T23:59:59-05:00"})
+    assert [d.id for d in tic.query_window("9999-12-31")] == ["end"]
+
+
+@pytest.mark.parametrize("n", [1, 40])
+def test_a_rare_time_is_found_far_down_the_ranking(n):
+    base = connect("memory").create_collection("many")
+    for i in range(500):
+        day = "13" if i >= 500 - n else "20"
+        vector = [1.0, i / 500]
+        base[f"d{i}"] = Document(f"d{i}", "x", vector, {"ts": f"2025-03-{day}"})
+    news = TimeIndexedCollection(base)
+    hits = [h["id"] for h in news.search_window([1.0, 0.0], limit=5, **DAY)]
+    assert hits == [f"d{i}" for i in range(500 - n, min(500, 505 - n))]
+
+
+@pytest.mark.parametrize("backend", ["memory", "faiss", "sqlite_vec"])
+def test_changes_behind_the_wrapper_that_keep_the_count(backend):
+    pytest.importorskip(backend.replace("memory", "vd"))
+    base = connect(backend).create_collection("swap", dimension=2)
+    news = TimeIndexedCollection(base)
+    for key in "abc":
+        news[key] = _doc(key, "2025-03-13T09:00:00")
+    base["a"] = _doc("a", "2025-03-13T09:00:00+00:00", edited=True)
+    del base["b"]
+    base["z"] = _doc("z", "2025-03-13T10:00:00+00:00")
+    assert _ids(news.search_window([1.0, 0.0], **DAY)) == ["a", "c", "z"]
+
+
+def test_a_database_that_refuses_large_pages_still_answers():
+    class Capped:
+        def __init__(self, base):
+            self.base = base
+
+        def __getattr__(self, name):
+            return getattr(self.base, name)
+
+        def __iter__(self):
+            return iter(self.base)
+
+        def __len__(self):
+            return len(self.base)
+
+        def __getitem__(self, key):
+            return self.base[key]
+
+        def search(self, query, *, limit, **kwargs):
+            if limit > 50:
+                raise ValueError("limit > 50")
+            return self.base.search(query, limit=limit, **kwargs)
+
+    base = connect("memory").create_collection("capped")
+    for i in range(100):
+        day = 13 if i % 2 else 14
+        base[f"d{i}"] = Document(f"d{i}", "x", [1.0, i / 100], {"ts": f"2025-03-{day}"})
+    news = TimeIndexedCollection(Capped(base))
+    with pytest.warns(UserWarning, match="limit > 50"):
+        hits = _ids(news.search_window([1.0, 0.0], limit=10, **DAY))
+    assert hits == ["d1", "d3", "d5", "d7", "d9"]
+
+
+def test_a_parser_that_misreads_iso_does_not_change_a_stored_time():
+    def day_first(ts):
+        year_or_day, month, rest = ts.replace("/", "-").split("-", 2)
+        if len(year_or_day) == 4:  # misread: 2025-03-04 as the 3rd of April
+            return datetime(int(year_or_day), int(rest[:2]), int(month))
+        return datetime(int(rest), int(month), int(year_or_day))
+
+    base = connect("memory").create_collection("dayfirst")
+    TimeIndexedCollection(base, ts_parser=day_first)["a"] = _doc("a", "04/03/2025")
+    stored = dict(base["a"].metadata)
+    again = TimeIndexedCollection(base, ts_parser=day_first)
+    again.reindex(write=True)
+    assert base["a"].metadata == stored
+    assert _ids(
+        again.search_window([1.0, 0.0], start="2025-03-04", end="2025-03-05")
+    ) == ["a"]
+
+
+def test_a_direct_change_in_the_offset_of_the_window_is_found(monkeypatch):
+    base = connect("memory").create_collection("offset")
+    news = TimeIndexedCollection(base)
+    news["a"] = _doc("a", "2025-03-01")
+    base["a"] = _doc("a", "2025-03-06T03:00:00-05:00")
+    window = {"start": "2025-03-06T02:00:00-05:00", "end": "2025-03-06T04:00:00-05:00"}
+    search, calls = base.search, []
+
+    def fails_once(*args, **kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            raise ConnectionError
+        return search(*args, **kwargs)
+
+    monkeypatch.setattr(base, "search", fails_once)
+    assert _ids(news.search_window([1.0, 0.0], **window)) == []  # by the number only
+    assert _ids(news.search_window([1.0, 0.0], **window)) == ["a"]

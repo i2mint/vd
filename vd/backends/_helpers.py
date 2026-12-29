@@ -101,10 +101,14 @@ def apply_client_filter(
     For backends that cannot filter natively (FAISS) or whose native filtering
     does not cover the full ``vd`` filter language: over-fetch, then filter
     here against the canonical evaluator so semantics match every other backend.
+    ``filter`` can also be a function of the metadata.
     """
     out: list[SearchResult] = []
     for result in results:
-        if filter and not matches_filter(result.get("metadata") or {}, filter):
+        metadata = result.get("metadata") or {}
+        if filter and not (
+            filter(metadata) if callable(filter) else matches_filter(metadata, filter)
+        ):
             continue
         out.append(result)
         if len(out) >= limit:
@@ -137,7 +141,8 @@ def _next_fetch(
     return min(fetch * OVERFETCH_FACTOR, most)
 
 
-def _warn_not_read_on(error: Exception) -> None:
+def warn_not_read_on(error: Exception) -> None:
+    """Say that a search returns what it has, since asking for more failed."""
     warnings.warn(
         f"This filtered search could not read on ({type(error).__name__}: {error}); "
         "there may be more matches further away.",
@@ -176,7 +181,7 @@ def filtered_search(
         except Exception as error:
             if hits is None:
                 raise
-            _warn_not_read_on(error)
+            warn_not_read_on(error)
             return hits
         hits = apply_client_filter(found, filter, limit=limit)
         if not filter:
@@ -202,7 +207,7 @@ async def filtered_search_async(
         except Exception as error:
             if hits is None:
                 raise
-            _warn_not_read_on(error)
+            warn_not_read_on(error)
             return hits
         hits = apply_client_filter(found, filter, limit=limit)
         if not filter:
