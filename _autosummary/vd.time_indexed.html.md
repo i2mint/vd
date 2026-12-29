@@ -7,10 +7,10 @@ index, enabling efficient retrieval by time window, fixed-window aggregation
 (daily/hourly buckets), and time-bounded semantic search.
 
 The wrapper is backend-agnostic: it works with any object that satisfies the
-vd `Collection` protocol (`MutableMapping` + `search`). Timestamps are
-stored as ISO-8601 strings in document metadata, so backend-side metadata
-filtering keeps working (e.g. ChromaDB’s `$gte` filter on a string field
-sorts correctly because ISO-8601 is lexicographically ordered).
+vd `Collection` protocol (`MutableMapping` + `search`). A timestamp is
+stored in the document’s metadata twice: as an ISO-8601 string in UTC, to read,
+and as a number (seconds since 1970, under `"<ts_field>_epoch"`), to filter on:
+several databases (Qdrant, Chroma, Pinecone) compare numbers only.
 
 ### Examples
 
@@ -50,7 +50,7 @@ sorts correctly because ISO-8601 is lexicographically ordered).
 |-------------------------------------------------------------------------------------------------|--------------------------------------------------|
 | [`WindowSlice`](#vd.time_indexed.WindowSlice)(start, end)                        | A time window: `[start, end)`.                   |
 
-### *class* vd.time_indexed.TimeIndexedCollection(collection, \*, ts_field='ts', ts_parser=<function to_datetime>)
+### *class* vd.time_indexed.TimeIndexedCollection(collection, \*, ts_field='ts', ts_parser=<function to_datetime>, epoch_field=None)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
@@ -59,19 +59,30 @@ Time-indexed wrapper over any vd `Collection`.
 Maintains a sorted `(ts_epoch, id)` index alongside the underlying
 collection. Each stored document MUST carry a timestamp in its metadata
 under `ts_field` (default `"ts"`). The stored value is normalized to
-an ISO-8601 string so backend-side filtering remains usable.
+an ISO-8601 string in UTC, and stored as a number too, under
+`epoch_field`: that is what [`search_window()`](#vd.time_indexed.TimeIndexedCollection.search_window) filters on.
 
 * **Parameters:**
   * **collection** ([`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)) – Any vd Collection (MutableMapping + `search`).
   * **ts_field** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Metadata key holding the timestamp.
   * **ts_parser** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Any`](https://docs.python.org/3/library/typing.html#typing.Any)], [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)]) – Optional custom parser `Any -> datetime`. Defaults to
-    [`to_datetime()`](#vd.time_indexed.to_datetime).
+    [`to_datetime()`](#vd.time_indexed.to_datetime). A naive datetime counts as UTC.
+  * **epoch_field** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Metadata key for the time as a number (seconds since 1970). Defaults to
+    `"<ts_field>_epoch"`. The wrapper owns it: it overwrites what is there.
 
 ### Notes
 
 The index is rebuilt on construction from whatever the underlying
 collection already contains (so the wrapper is safe to re-wrap a persisted
 collection across process restarts).
+
+After a change made directly in the underlying collection, call [`reindex()`](#vd.time_indexed.TimeIndexedCollection.reindex).
+Until then [`query_window()`](#vd.time_indexed.TimeIndexedCollection.query_window) does not see it, and [`search_window()`](#vd.time_indexed.TimeIndexedCollection.search_window) can miss
+it on a database that compares numbers only.
+
+Documents stored without `epoch_field` (by an earlier version, or directly) are
+found too, but while there are any, [`search_window()`](#vd.time_indexed.TimeIndexedCollection.search_window) filters the results itself.
+`reindex(write=True)` adds the number to them.
 
 #### *property* base *: [MutableMapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)*
 
@@ -88,9 +99,12 @@ evaluated client-side (so it works on any backend).
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Document`](vd.base.html.md#vd.base.Document)]
 
-#### reindex()
+#### reindex(`*`, write=False)
 
 Force-rebuild the in-memory time index from the underlying collection.
+
+With `write=True`, also store the time as a number in the documents that lack
+it (each is written again, with the vector it has; nothing else changes).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -99,9 +113,10 @@ Force-rebuild the in-memory time index from the underlying collection.
 
 Semantic search restricted to a time window.
 
-Builds a metadata filter on `ts_field` and delegates to the
-underlying collection’s `search`. Falls back to a client-side
-post-filter for backends that don’t honor the filter.
+The database filters on `epoch_field`, when every document has it, and on the
+ISO text too where it can compare text, for a document that was changed directly
+in it. Otherwise the window is applied to the results, reading on until `limit`
+are found: as exact, but slower.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -211,6 +226,8 @@ Naive datetimes / strings are assumed UTC.
 >>> to_datetime('2025-03-13').isoformat()
 '2025-03-13T00:00:00+00:00'
 >>> to_datetime(1741856400).isoformat()
+'2025-03-13T09:00:00+00:00'
+>>> to_datetime('2025-03-13T10:00:00+01:00').isoformat()
 '2025-03-13T09:00:00+00:00'
 ```
 

@@ -1,4 +1,4 @@
-> built 2026-12-29 19:28 UTC from 81c3e31 (master) · vd 0.2.43. Details: build_info.json
+> built 2026-12-29 19:32 UTC from 055f6c2 (master) · vd 0.2.43. Details: build_info.json
 
 # index.html.md
 
@@ -1251,7 +1251,7 @@ The wrapper sets this attribute to `False`; native adapters set it to
 `True`. `isinstance(c, SupportsNativeAsync)` matches both — check
 `c.native_async` for the boolean.
 
-### *class* vd.TimeIndexedCollection(collection, \*, ts_field='ts', ts_parser=<function to_datetime>)
+### *class* vd.TimeIndexedCollection(collection, \*, ts_field='ts', ts_parser=<function to_datetime>, epoch_field=None)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
@@ -1260,19 +1260,30 @@ Time-indexed wrapper over any vd `Collection`.
 Maintains a sorted `(ts_epoch, id)` index alongside the underlying
 collection. Each stored document MUST carry a timestamp in its metadata
 under `ts_field` (default `"ts"`). The stored value is normalized to
-an ISO-8601 string so backend-side filtering remains usable.
+an ISO-8601 string in UTC, and stored as a number too, under
+`epoch_field`: that is what [`search_window()`](_autosummary/vd.html.md#vd.TimeIndexedCollection.search_window) filters on.
 
 * **Parameters:**
   * **collection** ([`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)) – Any vd Collection (MutableMapping + `search`).
   * **ts_field** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Metadata key holding the timestamp.
   * **ts_parser** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Any`](https://docs.python.org/3/library/typing.html#typing.Any)], [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)]) – Optional custom parser `Any -> datetime`. Defaults to
-    [`to_datetime()`](_autosummary/vd.html.md#vd.to_datetime).
+    [`to_datetime()`](_autosummary/vd.html.md#vd.to_datetime). A naive datetime counts as UTC.
+  * **epoch_field** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Metadata key for the time as a number (seconds since 1970). Defaults to
+    `"<ts_field>_epoch"`. The wrapper owns it: it overwrites what is there.
 
 ### Notes
 
 The index is rebuilt on construction from whatever the underlying
 collection already contains (so the wrapper is safe to re-wrap a persisted
 collection across process restarts).
+
+After a change made directly in the underlying collection, call [`reindex()`](_autosummary/vd.html.md#vd.TimeIndexedCollection.reindex).
+Until then [`query_window()`](_autosummary/vd.html.md#vd.TimeIndexedCollection.query_window) does not see it, and [`search_window()`](_autosummary/vd.html.md#vd.TimeIndexedCollection.search_window) can miss
+it on a database that compares numbers only.
+
+Documents stored without `epoch_field` (by an earlier version, or directly) are
+found too, but while there are any, [`search_window()`](_autosummary/vd.html.md#vd.TimeIndexedCollection.search_window) filters the results itself.
+`reindex(write=True)` adds the number to them.
 
 #### *property* base *: [MutableMapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)*
 
@@ -1289,9 +1300,12 @@ evaluated client-side (so it works on any backend).
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Document`](_autosummary/vd.base.html.md#vd.base.Document)]
 
-#### reindex()
+#### reindex(`*`, write=False)
 
 Force-rebuild the in-memory time index from the underlying collection.
+
+With `write=True`, also store the time as a number in the documents that lack
+it (each is written again, with the vector it has; nothing else changes).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -1300,9 +1314,10 @@ Force-rebuild the in-memory time index from the underlying collection.
 
 Semantic search restricted to a time window.
 
-Builds a metadata filter on `ts_field` and delegates to the
-underlying collection’s `search`. Falls back to a client-side
-post-filter for backends that don’t honor the filter.
+The database filters on `epoch_field`, when every document has it, and on the
+ISO text too where it can compare text, for a document that was changed directly
+in it. Otherwise the window is applied to the results, reading on until `limit`
+are found: as exact, but slower.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -2842,6 +2857,8 @@ Naive datetimes / strings are assumed UTC.
 >>> to_datetime('2025-03-13').isoformat()
 '2025-03-13T00:00:00+00:00'
 >>> to_datetime(1741856400).isoformat()
+'2025-03-13T09:00:00+00:00'
+>>> to_datetime('2025-03-13T10:00:00+01:00').isoformat()
 '2025-03-13T09:00:00+00:00'
 ```
 
@@ -5802,10 +5819,10 @@ index, enabling efficient retrieval by time window, fixed-window aggregation
 (daily/hourly buckets), and time-bounded semantic search.
 
 The wrapper is backend-agnostic: it works with any object that satisfies the
-vd `Collection` protocol (`MutableMapping` + `search`). Timestamps are
-stored as ISO-8601 strings in document metadata, so backend-side metadata
-filtering keeps working (e.g. ChromaDB’s `$gte` filter on a string field
-sorts correctly because ISO-8601 is lexicographically ordered).
+vd `Collection` protocol (`MutableMapping` + `search`). A timestamp is
+stored in the document’s metadata twice: as an ISO-8601 string in UTC, to read,
+and as a number (seconds since 1970, under `"<ts_field>_epoch"`), to filter on:
+several databases (Qdrant, Chroma, Pinecone) compare numbers only.
 
 ### Examples
 
@@ -5845,7 +5862,7 @@ sorts correctly because ISO-8601 is lexicographically ordered).
 |-------------------------------------------------------------------------------------------------|--------------------------------------------------|
 | [`WindowSlice`](_autosummary/vd.time_indexed.html.md#vd.time_indexed.WindowSlice)(start, end)                        | A time window: `[start, end)`.                   |
 
-### *class* vd.time_indexed.TimeIndexedCollection(collection, \*, ts_field='ts', ts_parser=<function to_datetime>)
+### *class* vd.time_indexed.TimeIndexedCollection(collection, \*, ts_field='ts', ts_parser=<function to_datetime>, epoch_field=None)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
@@ -5854,19 +5871,30 @@ Time-indexed wrapper over any vd `Collection`.
 Maintains a sorted `(ts_epoch, id)` index alongside the underlying
 collection. Each stored document MUST carry a timestamp in its metadata
 under `ts_field` (default `"ts"`). The stored value is normalized to
-an ISO-8601 string so backend-side filtering remains usable.
+an ISO-8601 string in UTC, and stored as a number too, under
+`epoch_field`: that is what [`search_window()`](_autosummary/vd.time_indexed.html.md#vd.time_indexed.TimeIndexedCollection.search_window) filters on.
 
 * **Parameters:**
   * **collection** ([`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)) – Any vd Collection (MutableMapping + `search`).
   * **ts_field** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Metadata key holding the timestamp.
   * **ts_parser** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Any`](https://docs.python.org/3/library/typing.html#typing.Any)], [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)]) – Optional custom parser `Any -> datetime`. Defaults to
-    [`to_datetime()`](_autosummary/vd.time_indexed.html.md#vd.time_indexed.to_datetime).
+    [`to_datetime()`](_autosummary/vd.time_indexed.html.md#vd.time_indexed.to_datetime). A naive datetime counts as UTC.
+  * **epoch_field** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Metadata key for the time as a number (seconds since 1970). Defaults to
+    `"<ts_field>_epoch"`. The wrapper owns it: it overwrites what is there.
 
 ### Notes
 
 The index is rebuilt on construction from whatever the underlying
 collection already contains (so the wrapper is safe to re-wrap a persisted
 collection across process restarts).
+
+After a change made directly in the underlying collection, call [`reindex()`](_autosummary/vd.time_indexed.html.md#vd.time_indexed.TimeIndexedCollection.reindex).
+Until then [`query_window()`](_autosummary/vd.time_indexed.html.md#vd.time_indexed.TimeIndexedCollection.query_window) does not see it, and [`search_window()`](_autosummary/vd.time_indexed.html.md#vd.time_indexed.TimeIndexedCollection.search_window) can miss
+it on a database that compares numbers only.
+
+Documents stored without `epoch_field` (by an earlier version, or directly) are
+found too, but while there are any, [`search_window()`](_autosummary/vd.time_indexed.html.md#vd.time_indexed.TimeIndexedCollection.search_window) filters the results itself.
+`reindex(write=True)` adds the number to them.
 
 #### *property* base *: [MutableMapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)*
 
@@ -5883,9 +5911,12 @@ evaluated client-side (so it works on any backend).
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Document`](_autosummary/vd.base.html.md#vd.base.Document)]
 
-#### reindex()
+#### reindex(`*`, write=False)
 
 Force-rebuild the in-memory time index from the underlying collection.
+
+With `write=True`, also store the time as a number in the documents that lack
+it (each is written again, with the vector it has; nothing else changes).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -5894,9 +5925,10 @@ Force-rebuild the in-memory time index from the underlying collection.
 
 Semantic search restricted to a time window.
 
-Builds a metadata filter on `ts_field` and delegates to the
-underlying collection’s `search`. Falls back to a client-side
-post-filter for backends that don’t honor the filter.
+The database filters on `epoch_field`, when every document has it, and on the
+ISO text too where it can compare text, for a document that was changed directly
+in it. Otherwise the window is applied to the results, reading on until `limit`
+are found: as exact, but slower.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -6006,6 +6038,8 @@ Naive datetimes / strings are assumed UTC.
 >>> to_datetime('2025-03-13').isoformat()
 '2025-03-13T00:00:00+00:00'
 >>> to_datetime(1741856400).isoformat()
+'2025-03-13T09:00:00+00:00'
+>>> to_datetime('2025-03-13T10:00:00+01:00').isoformat()
 '2025-03-13T09:00:00+00:00'
 ```
 
@@ -6328,20 +6362,20 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-29 19:28 UTC** from commit 81c3e31 on branch master, for **vd 0.2.43** (from pyproject.toml).
+This documentation was built on **2026-12-29 19:32 UTC** from commit 055f6c2 on branch master, for **vd 0.2.43** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.2.43) is ahead of the latest release on PyPI (0.2.42): these docs describe unreleased code.
+- The documented version (0.2.43) is behind the latest release on PyPI (0.2.44): `pip install vd` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 81c3e312112361522dc8c988a9baf1ec649e7ea4 |
+| Commit              | 055f6c2eb21f454d94df84d83e21954de1aae3a9 |
 | Branch              | master                                   |
-| Tags at this commit | 0.2.43                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/vd             |
 
@@ -6350,9 +6384,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/vd                                                                     |
-| Run          | 52596331912                                                                   |
+| Run          | 52597067960                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | ac3c6f3fedeb24a94e7c9a48db306ea50eeddb2b (in the history of the built commit) |
+| Event commit | 055f6c2eb21f454d94df84d83e21954de1aae3a9 (in the history of the built commit) |
 
 ## Tools
 
@@ -6377,13 +6411,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.2.42, older than the documented version (0.2.43).
+Latest release: 0.2.44, newer than the documented version (0.2.43).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/vd && cd vd
-git checkout 81c3e312112361522dc8c988a9baf1ec649e7ea4
+git checkout 055f6c2eb21f454d94df84d83e21954de1aae3a9
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

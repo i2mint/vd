@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-29T19:28:38Z",
+  "built_at": "2026-12-29T19:32:47Z",
   "package": {
     "name": "vd",
     "version": "0.2.43",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "81c3e312112361522dc8c988a9baf1ec649e7ea4",
-    "short_commit": "81c3e31",
+    "commit": "055f6c2eb21f454d94df84d83e21954de1aae3a9",
+    "short_commit": "055f6c2",
     "branch": "master",
-    "tags": [
-      "0.2.43"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/vd",
-    "commit_url": "https://github.com/i2mint/vd/commit/81c3e312112361522dc8c988a9baf1ec649e7ea4",
+    "commit_url": "https://github.com/i2mint/vd/commit/055f6c2eb21f454d94df84d83e21954de1aae3a9",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/vd",
-    "sha": "ac3c6f3fedeb24a94e7c9a48db306ea50eeddb2b",
+    "sha": "055f6c2eb21f454d94df84d83e21954de1aae3a9",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "52596331912",
-    "run_url": "https://github.com/i2mint/vd/actions/runs/52596331912",
+    "run_id": "52597067960",
+    "run_url": "https://github.com/i2mint/vd/actions/runs/52597067960",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -62,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.2.42",
-    "relation": "ahead",
+    "latest": "0.2.44",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/vd && cd vd\ngit checkout 81c3e312112361522dc8c988a9baf1ec649e7ea4\npip install \"epythet==0.2.36\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/vd && cd vd\ngit checkout 055f6c2eb21f454d94df84d83e21954de1aae3a9\npip install \"epythet==0.2.36\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.2.43) is ahead of the latest release on PyPI (0.2.42): these docs describe unreleased code."
+      "The documented version (0.2.43) is behind the latest release on PyPI (0.2.44): `pip install vd` gives newer code than these docs describe."
     ]
   }
 }

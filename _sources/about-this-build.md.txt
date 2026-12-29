@@ -5,21 +5,21 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-29 19:28 UTC** from commit <a href="https://github.com/i2mint/vd/commit/81c3e312112361522dc8c988a9baf1ec649e7ea4"><code>81c3e31</code></a> on branch <code>master</code>, for **vd 0.2.43** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-29 19:32 UTC** from commit <a href="https://github.com/i2mint/vd/commit/055f6c2eb21f454d94df84d83e21954de1aae3a9"><code>055f6c2</code></a> on branch <code>master</code>, for **vd 0.2.43** (from <code>pyproject.toml</code>).
 
 :::{warning}
 The documentation and the package may be misaligned:
 
-- The documented version (0.2.43) is ahead of the latest release on PyPI (0.2.42): these docs describe unreleased code.
+- The documented version (0.2.43) is behind the latest release on PyPI (0.2.44): `pip install vd` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/vd/commit/81c3e312112361522dc8c988a9baf1ec649e7ea4"><code>81c3e312112361522dc8c988a9baf1ec649e7ea4</code></a> |
+| Commit | <a href="https://github.com/i2mint/vd/commit/055f6c2eb21f454d94df84d83e21954de1aae3a9"><code>055f6c2eb21f454d94df84d83e21954de1aae3a9</code></a> |
 | Branch | <code>master</code> |
-| Tags at this commit | <code>0.2.43</code> |
+| Tags at this commit | none |
 | Working tree | clean |
 | Remote | <code>https://github.com/i2mint/vd</code> |
 
@@ -28,9 +28,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>i2mint/vd</code> |
-| Run | <a href="https://github.com/i2mint/vd/actions/runs/52596331912">52596331912</a> |
+| Run | <a href="https://github.com/i2mint/vd/actions/runs/52597067960">52597067960</a> |
 | Ref | <code>refs/heads/master</code> |
-| Event commit | <code>ac3c6f3fedeb24a94e7c9a48db306ea50eeddb2b</code> (in the history of the built commit) |
+| Event commit | <code>055f6c2eb21f454d94df84d83e21954de1aae3a9</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +55,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/vd/0.2.42/">0.2.42</a>, older than the documented version (0.2.43).
+Latest release: <a href="https://pypi.org/project/vd/0.2.44/">0.2.44</a>, newer than the documented version (0.2.43).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/vd && cd vd
-git checkout 81c3e312112361522dc8c988a9baf1ec649e7ea4
+git checkout 055f6c2eb21f454d94df84d83e21954de1aae3a9
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
