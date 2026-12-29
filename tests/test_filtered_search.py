@@ -70,7 +70,7 @@ def test_a_full_page_or_a_whole_collection_is_no_reason_to_warn():
 
 
 def test_a_failure_to_read_on_keeps_what_was_found():
-    docs = list(_docs({3, 299}))
+    docs = [{"id": d.id, "metadata": d.metadata} for d in _docs({3, 299})]
 
     def candidates(n):
         if n > 20:
