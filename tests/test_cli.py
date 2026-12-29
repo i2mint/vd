@@ -74,7 +74,9 @@ def test_health_unavailable_has_no_details(monkeypatch, capsys):
 @pytest.mark.parametrize("extra, has_vectors", [((), True), (("--no-vectors",), False)])
 def test_export(shared, monkeypatch, capsys, tmp_path, extra, has_vectors):
     out_file = tmp_path / "out.jsonl"
-    assert run(monkeypatch, "export", "memory", "docs", "-o", str(out_file), *extra) == 0
+    assert (
+        run(monkeypatch, "export", "memory", "docs", "-o", str(out_file), *extra) == 0
+    )
     assert f"Exported 2 documents to {out_file}" in capsys.readouterr().out
     records = [json.loads(line) for line in out_file.read_text().splitlines()]
     assert [r["id"] for r in records] == ["a", "b"]
@@ -83,7 +85,19 @@ def test_export(shared, monkeypatch, capsys, tmp_path, extra, has_vectors):
 
 def test_export_directory_format(shared, monkeypatch, tmp_path):
     out_dir = tmp_path / "d"
-    assert run(monkeypatch, "export", "memory", "docs", "-o", str(out_dir), "-f", "directory") == 0
+    assert (
+        run(
+            monkeypatch,
+            "export",
+            "memory",
+            "docs",
+            "-o",
+            str(out_dir),
+            "-f",
+            "directory",
+        )
+        == 0
+    )
     assert (out_dir / "a.json").exists()
 
 
@@ -112,7 +126,10 @@ def test_import_into_an_existing_collection_skipping_existing(
             ]
         )
     )
-    assert run(monkeypatch, "import", "memory", "docs", "-i", str(path), "--skip-existing") == 0
+    assert (
+        run(monkeypatch, "import", "memory", "docs", "-i", str(path), "--skip-existing")
+        == 0
+    )
     out = capsys.readouterr().out
     assert "Using existing collection: docs" in out
     assert "Imported 1 documents" in out
@@ -167,7 +184,19 @@ def test_validate_reports_issues_and_warnings(shared, monkeypatch, capsys):
 
 
 def test_migrate_to_new_and_existing_collection(shared, monkeypatch, capsys):
-    assert run(monkeypatch, "migrate", "memory", "docs", "memory", "copy", "--batch-size", "1") == 0
+    assert (
+        run(
+            monkeypatch,
+            "migrate",
+            "memory",
+            "docs",
+            "memory",
+            "copy",
+            "--batch-size",
+            "1",
+        )
+        == 0
+    )
     out = capsys.readouterr().out
     assert "Created target collection: copy" in out
     assert "Progress: 2/2 (100.0%)" in out
@@ -180,7 +209,18 @@ def test_migrate_to_new_and_existing_collection(shared, monkeypatch, capsys):
 
 def test_migrate_prints_errors(shared, monkeypatch, capsys):
     # Recomputing vectors needs an embedder; the CLI's client has none.
-    assert run(monkeypatch, "migrate", "memory", "docs", "memory", "copy", "--recompute-vectors") == 0
+    assert (
+        run(
+            monkeypatch,
+            "migrate",
+            "memory",
+            "docs",
+            "memory",
+            "copy",
+            "--recompute-vectors",
+        )
+        == 0
+    )
     out = capsys.readouterr().out
     assert "Failed: 2" in out
     assert "Errors:" in out
@@ -191,7 +231,12 @@ def test_benchmark_with_an_embedding_client(monkeypatch, capsys, embedder):
     client = vd.connect("memory", embedder=embedder)
     client.create_collection("docs")["a"] = "alpha"
     monkeypatch.setattr(vd, "connect", lambda backend, **kw: client)
-    assert run(monkeypatch, "benchmark", "memory", "docs", "--queries", "3", "--limit", "1") == 0
+    assert (
+        run(
+            monkeypatch, "benchmark", "memory", "docs", "--queries", "3", "--limit", "1"
+        )
+        == 0
+    )
     out = capsys.readouterr().out
     assert "Running 3 queries..." in out
     assert "Throughput:" in out
@@ -226,9 +271,7 @@ def test_migrate_keeps_the_metric(shared, monkeypatch, capsys):
 
 def _write_docs(path, *ids):
     path.write_text(
-        "\n".join(
-            json.dumps({"id": i, "text": i, "vector": [1.0, 0.0]}) for i in ids
-        )
+        "\n".join(json.dumps({"id": i, "text": i, "vector": [1.0, 0.0]}) for i in ids)
     )
     return str(path)
 
@@ -274,7 +317,12 @@ def connections(monkeypatch):
 
 @pytest.mark.parametrize(
     "argv",
-    [("stats",), ("validate",), ("benchmark", "--queries", "1"), ("export", "-o", "OUT")],
+    [
+        ("stats",),
+        ("validate",),
+        ("benchmark", "--queries", "1"),
+        ("export", "-o", "OUT"),
+    ],
 )
 def test_every_command_opens_the_database_it_is_given(
     connections, monkeypatch, tmp_path, argv
@@ -312,6 +360,7 @@ def test_migrate_opens_two_databases(connections, monkeypatch, capsys, tmp_path)
         ("persist_directory=", "'persist_directory' has no value"),
         ("port=abc", "'port' is a whole number"),
         ("persist_directory=no/such/place", "there is no chroma database at"),
+        ("persist_directory=:memory:", "leave 'persist_directory' out"),
     ],
 )
 def test_an_option_that_cannot_be_used_is_refused(
@@ -332,6 +381,8 @@ def test_an_option_that_cannot_be_used_is_refused(
         ("qdrant", "qdrant_client", "location=:memory:", True),
         ("qdrant", "qdrant_client", "api_key=k", True),
         ("qdrant", "qdrant_client", "url=http://db.example", False),
+        ("sqlite_vec", "sqlite_vec", "path=:memory:", True),
+        ("lancedb", "lancedb", "path=memory://x", True),
         ("faiss", "faiss", "path=~/db", False),
     ],
 )
@@ -346,14 +397,18 @@ def test_the_warning_goes_by_the_database_and_not_by_the_option(
     assert "~" not in str(connections)
 
 
-@pytest.mark.parametrize("backend, module", [("qdrant", "qdrant_client"), ("faiss", "faiss")])
+@pytest.mark.parametrize(
+    "backend, module", [("qdrant", "qdrant_client"), ("faiss", "faiss")]
+)
 def test_migrate_within_one_database(monkeypatch, capsys, tmp_path, backend, module):
     pytest.importorskip(module)
     place = f"path={tmp_path / 'db'}"
     source = _write_docs(tmp_path / "in.jsonl", "a", "b")
     assert run(monkeypatch, "import", backend, "docs", "-i", source, "--db", place) == 0
     argv = ("migrate", backend, "docs", backend, "copy")
-    assert run(monkeypatch, *argv, "--source-db", place, "--target-db", place) == 0
+    same = f"path={tmp_path / 'other' / '..' / 'db'}"
+    (tmp_path / "other").mkdir()
+    assert run(monkeypatch, *argv, "--source-db", place, "--target-db", same) == 0
     capsys.readouterr()
     assert run(monkeypatch, "stats", backend, "copy", "--db", place) == 0
     assert "2" in capsys.readouterr().out

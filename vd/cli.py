@@ -14,6 +14,9 @@ import sys
 #: The options with which an in-process backend keeps its database in a file or folder.
 _PLACE_OPTIONS = ("persist_directory", "path")
 
+#: The place that stands for a database in memory, for the backends that have one.
+_IN_MEMORY = ":memory:"
+
 #: The options with which such a backend connects to a server instead.
 _ADDRESS_OPTIONS = ("url", "host", "uri", "location")
 
@@ -56,7 +59,13 @@ def _database(backend, db_options=None) -> dict:
             if not value.isdecimal():
                 raise ValueError(f"the database option {key!r} is a whole number")
             value = int(value)
-        elif key in _PLACE_OPTIONS:
+        elif value == _IN_MEMORY and key in _PLACE_OPTIONS:
+            if known[key] != _IN_MEMORY:
+                raise ValueError(
+                    f"{backend} would make a folder named {_IN_MEMORY}; leave {key!r} out "
+                    "for a temporary database"
+                )
+        elif key in (*_PLACE_OPTIONS, "uri"):
             value = os.path.expanduser(value)
         database[key] = value
     return database
@@ -66,11 +75,17 @@ def _open_existing(backend, database: dict):
     """Connect to a database to read it; a mistyped place is an error, not a new one."""
     import vd
 
-    for key in _PLACE_OPTIONS:
-        place = database.get(key, ":memory:")
-        if place != ":memory:" and "://" not in place and not os.path.exists(place):
+    for key in (*_PLACE_OPTIONS, "uri"):
+        place = database.get(key, _IN_MEMORY)
+        if place != _IN_MEMORY and "://" not in place and not os.path.exists(place):
             raise ValueError(f"there is no {backend} database at {place}")
     return vd.connect(backend, **database)
+
+
+def _real(database: dict) -> dict:
+    """``database`` with its places in full, so that two spellings of one compare equal."""
+    places = {k: os.path.realpath(database[k]) for k in _PLACE_OPTIONS if k in database}
+    return {**database, **places}
 
 
 def _warn_if_temporary(backend, database: dict, *, flag="--db"):
@@ -80,7 +95,9 @@ def _warn_if_temporary(backend, database: dict, *, flag="--db"):
     if place is None and backend != "memory":
         return  # a server, which keeps them
     named = [database.get(key) for key in (place, *_ADDRESS_OPTIONS)]
-    if any(value not in (None, ":memory:") for value in named):
+    if any(
+        value and not value.startswith((_IN_MEMORY, "memory://")) for value in named
+    ):
         return
     advice = (
         f"To keep them, name a database: {flag} {place}=PLACE"
@@ -257,10 +274,8 @@ def cmd_migrate(args):
 
     # Target (one client for one database: some allow no second one)
     target_db = _database(args.target_backend, getattr(args, "target_db", None))
-    if target_db and (args.source_backend, source_db) == (
-        args.target_backend,
-        target_db,
-    ):
+    same_backend = args.source_backend == args.target_backend
+    if same_backend and target_db and _real(source_db) == _real(target_db):
         target_client = source_client
     else:
         target_client = vd.connect(args.target_backend, **target_db)

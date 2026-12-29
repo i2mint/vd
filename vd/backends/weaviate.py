@@ -561,8 +561,8 @@ class WeaviateClient(AbstractClient):
     Connection selection logic
     --------------------------
     1. ``url`` + ``api_key`` → ``connect_to_weaviate_cloud``
-    2. ``host`` → ``connect_to_local(host=host, port=port, grpc_port=grpc_port)``
-    3. (default) → ``connect_to_local()`` (localhost:8080/50051)
+    2. ``host``, or an http ``url`` → ``connect_to_local`` at that host and port
+    3. (default) → ``connect_to_local`` at localhost:8080/50051, or the ports given
 
     Examples
     --------
