@@ -256,7 +256,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="14"><span class="c1"># ['a']</span>
 </span></pre></div>
 </div>
-<p>Each backend declares which operators it honors. An unsupported one raises <code class="docutils literal notranslate"><span class="pre">UnsupportedFilterError</span></code> instead of silently mis-filtering. Backends with rich native filtering (Qdrant, Pinecone, MongoDB) translate the filter; the rest apply it client-side with the same semantics.</p>
+<p>Each backend declares which operators it honors. An unsupported one raises <code class="docutils literal notranslate"><span class="pre">UnsupportedFilterError</span></code> instead of silently mis-filtering. Backends with rich native filtering (Qdrant, Chroma, Pinecone) translate the filter; the rest apply it client-side with the same semantics, fetching more candidates until <code class="docutils literal notranslate"><span class="pre">limit</span></code> of them match. They stop at 10,000 or so (16,384 on Milvus, 4,096 on sqlite-vec, never on FAISS) and warn that there may be more.</p>
 </section>
 <section id="hybrid-search">
 <h3>Hybrid search<a class="headerlink" href="#hybrid-search" title="Link to this heading">#</a></h3>
@@ -456,7 +456,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-29 19:23 UTC from <a href="https://github.com/i2mint/vd/commit/36f8922f8d7722af625621af30904a66bba5ff27">36f8922</a> (master) · vd 0.2.41 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-29 19:28 UTC from <a href="https://github.com/i2mint/vd/commit/81c3e312112361522dc8c988a9baf1ec649e7ea4">81c3e31</a> (master) · vd 0.2.43 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -491,7 +491,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=05498912"></script>
+      <script src="_static/documentation_options.js?v=96c98761"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

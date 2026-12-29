@@ -1,32 +1,34 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-29T19:23:05Z",
+  "built_at": "2026-12-29T19:28:38Z",
   "package": {
     "name": "vd",
-    "version": "0.2.41",
+    "version": "0.2.43",
     "display_name": "vd",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "36f8922f8d7722af625621af30904a66bba5ff27",
-    "short_commit": "36f8922",
+    "commit": "81c3e312112361522dc8c988a9baf1ec649e7ea4",
+    "short_commit": "81c3e31",
     "branch": "master",
-    "tags": [],
+    "tags": [
+      "0.2.43"
+    ],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/vd",
-    "commit_url": "https://github.com/i2mint/vd/commit/36f8922f8d7722af625621af30904a66bba5ff27",
+    "commit_url": "https://github.com/i2mint/vd/commit/81c3e312112361522dc8c988a9baf1ec649e7ea4",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/vd",
-    "sha": "36f8922f8d7722af625621af30904a66bba5ff27",
+    "sha": "ac3c6f3fedeb24a94e7c9a48db306ea50eeddb2b",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "52595322138",
-    "run_url": "https://github.com/i2mint/vd/actions/runs/52595322138",
+    "run_id": "52596331912",
+    "run_url": "https://github.com/i2mint/vd/actions/runs/52596331912",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -61,15 +63,15 @@
   "pypi": {
     "checked": true,
     "latest": "0.2.42",
-    "relation": "behind",
+    "relation": "ahead",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/vd && cd vd\ngit checkout 36f8922f8d7722af625621af30904a66bba5ff27\npip install \"epythet==0.2.36\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/vd && cd vd\ngit checkout 81c3e312112361522dc8c988a9baf1ec649e7ea4\npip install \"epythet==0.2.36\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.2.41) is behind the latest release on PyPI (0.2.42): `pip install vd` gives newer code than these docs describe."
+      "The documented version (0.2.43) is ahead of the latest release on PyPI (0.2.42): these docs describe unreleased code."
     ]
   }
 }

@@ -103,7 +103,7 @@ print([h["id"] for h in hits])
 # ['a']
 ```
 
-Each backend declares which operators it honors. An unsupported one raises `UnsupportedFilterError` instead of silently mis-filtering. Backends with rich native filtering (Qdrant, Pinecone, MongoDB) translate the filter; the rest apply it client-side with the same semantics.
+Each backend declares which operators it honors. An unsupported one raises `UnsupportedFilterError` instead of silently mis-filtering. Backends with rich native filtering (Qdrant, Chroma, Pinecone) translate the filter; the rest apply it client-side with the same semantics, fetching more candidates until `limit` of them match. They stop at 10,000 or so (16,384 on Milvus, 4,096 on sqlite-vec, never on FAISS) and warn that there may be more.
 
 ### Hybrid search
 

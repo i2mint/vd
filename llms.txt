@@ -24,7 +24,7 @@
 - [vd.time_indexed](_autosummary/vd.time_indexed.html.md): Time-indexed vector collection wrapper.
 - [vd.util](_autosummary/vd.util.html.md): The backend registry, the connect() factory, and small shared utilities.
 - [For AI agents](ai-agents.html.md): vd ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-29 19:23 UTC from commit 36f8922 on branch master, for vd 0....
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-29 19:28 UTC from commit 81c3e31 on branch master, for vd 0....
 
 ## Optional
 
