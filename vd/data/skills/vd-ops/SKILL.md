@@ -207,8 +207,10 @@ throughput in seconds — multiply by 1000 for ms when reporting.
 The `vd` CLI is installed as a `[project.scripts]` entry point. All commands
 that open a collection take `<backend>` as the first positional and
 `--db KEY=VALUE` (repeatable) to say which database: the same options as
-`vd.connect(backend, ...)`. Keep API keys out of it: the adapters that need one
-read it from their environment variable.
+`vd.connect(backend, ...)`. `mongodb`, `pgvector`, `pinecone` and `turbopuffer`
+read their address or key from an environment variable; the key of another
+hosted server would be visible on the command line, so use the Python functions
+for that.
 
 ```bash
 vd backends                          # every vector database vd knows about

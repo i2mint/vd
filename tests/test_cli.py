@@ -286,14 +286,16 @@ def test_every_command_opens_the_database_it_is_given(
     assert connections == [("redis", {"host": "db.example", "port": 7000})]
 
 
-def test_migrate_opens_two_databases(connections, monkeypatch, capsys):
+def test_migrate_opens_two_databases(connections, monkeypatch, capsys, tmp_path):
     pytest.importorskip("chromadb")
     pytest.importorskip("faiss")
     argv = ("migrate", "chroma", "docs", "faiss", "copy")
-    options = ("--source-db", "persist_directory=a=b", "--target-db", "path=f")
+    source = tmp_path / "a=b"
+    source.mkdir()
+    options = ("--source-db", f"persist_directory={source}", "--target-db", "path=f")
     assert run(monkeypatch, *argv, *options) == 0
     assert connections == [
-        ("chroma", {"persist_directory": "a=b"}),
+        ("chroma", {"persist_directory": str(source)}),
         ("faiss", {"path": "f"}),
     ]
     assert "temporary" not in capsys.readouterr().err
@@ -301,15 +303,60 @@ def test_migrate_opens_two_databases(connections, monkeypatch, capsys):
     assert "--target-db path=PLACE" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("option", ["path=./db", "persist_directory", "=x"])
-def test_an_option_the_backend_does_not_have_is_refused(
-    connections, monkeypatch, capsys, option
+@pytest.mark.parametrize(
+    "option, message",
+    [
+        ("path=./db", "chroma cannot use 'path'; it takes: persist_directory"),
+        ("=x", "chroma cannot use ''"),
+        ("sk-secret", "is KEY=VALUE"),
+        ("persist_directory=", "'persist_directory' has no value"),
+        ("port=abc", "'port' is a whole number"),
+        ("persist_directory=no/such/place", "there is no chroma database at"),
+    ],
+)
+def test_an_option_that_cannot_be_used_is_refused(
+    connections, monkeypatch, capsys, option, message
 ):
     pytest.importorskip("chromadb")
     assert run(monkeypatch, "stats", "chroma", "docs", "--db", option) == 1
     err = capsys.readouterr().err
-    assert "Error: chroma cannot use" in err and "persist_directory" in err
+    assert message in err and "secret" not in err
     assert connections == []
+
+
+@pytest.mark.parametrize(
+    "backend, module, option, temporary",
+    [
+        ("chroma", "chromadb", "port=9000", True),
+        ("chroma", "chromadb", "host=db.example", False),
+        ("qdrant", "qdrant_client", "location=:memory:", True),
+        ("qdrant", "qdrant_client", "api_key=k", True),
+        ("qdrant", "qdrant_client", "url=http://db.example", False),
+        ("faiss", "faiss", "path=~/db", False),
+    ],
+)
+def test_the_warning_goes_by_the_database_and_not_by_the_option(
+    connections, monkeypatch, capsys, tmp_path, backend, module, option, temporary
+):
+    pytest.importorskip(module)
+    source = _write_docs(tmp_path / "in.jsonl", "b")
+    argv = ("import", backend, "fresh", "-i", source, "--db", option)
+    assert run(monkeypatch, *argv) == 0
+    assert ("temporary" in capsys.readouterr().err) is temporary
+    assert "~" not in str(connections)
+
+
+@pytest.mark.parametrize("backend, module", [("qdrant", "qdrant_client"), ("faiss", "faiss")])
+def test_migrate_within_one_database(monkeypatch, capsys, tmp_path, backend, module):
+    pytest.importorskip(module)
+    place = f"path={tmp_path / 'db'}"
+    source = _write_docs(tmp_path / "in.jsonl", "a", "b")
+    assert run(monkeypatch, "import", backend, "docs", "-i", source, "--db", place) == 0
+    argv = ("migrate", backend, "docs", backend, "copy")
+    assert run(monkeypatch, *argv, "--source-db", place, "--target-db", place) == 0
+    capsys.readouterr()
+    assert run(monkeypatch, "stats", backend, "copy", "--db", place) == 0
+    assert "2" in capsys.readouterr().out
 
 
 def test_import_into_a_temporary_database_says_so(monkeypatch, capsys, tmp_path):
@@ -333,3 +380,27 @@ def test_migrate_into_a_database_on_disk_keeps_the_documents(
     place = ("--target-db", f"path={tmp_path / 'db'}")
     assert run(monkeypatch, "migrate", "memory", "docs", "faiss", "docs", *place) == 0
     assert set(real("faiss", path=str(tmp_path / "db"))["docs"]) == {"a", "b"}
+
+
+@pytest.mark.parametrize(
+    "options, host, port",
+    [
+        ({}, "localhost", 8080),
+        ({"port": 9000}, "localhost", 9000),
+        ({"host": "h", "port": 9000}, "h", 9000),
+        ({"url": "http://db.example:8081"}, "db.example", 8081),
+        ({"url": "db.example"}, "db.example", 8080),
+    ],
+)
+def test_weaviate_connects_where_it_is_told(monkeypatch, options, host, port):
+    pytest.importorskip("weaviate")
+    from vd.backends import weaviate as adapter
+
+    seen = []
+    monkeypatch.setattr(
+        adapter.weaviate, "connect_to_local", lambda **address: seen.append(address)
+    )
+    adapter.WeaviateClient(**options)
+    assert seen == [{"host": host, "port": port, "grpc_port": 50051}]
+    with pytest.raises(ValueError, match="needs api_key="):
+        adapter.WeaviateClient(url="https://x.weaviate.cloud")

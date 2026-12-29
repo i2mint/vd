@@ -8,10 +8,14 @@ exporting/importing collections, health checks, and more.
 
 import argparse
 import inspect
+import os
 import sys
 
 #: The options with which an in-process backend keeps its database in a file or folder.
 _PLACE_OPTIONS = ("persist_directory", "path")
+
+#: The options with which such a backend connects to a server instead.
+_ADDRESS_OPTIONS = ("url", "host", "uri", "location")
 
 
 def _connection_options(backend) -> dict:
@@ -26,38 +30,58 @@ def _connection_options(backend) -> dict:
     }
 
 
-def _connect(backend, db_options=None):
+def _database(backend, db_options=None) -> dict:
     """
-    Connect to ``backend``, with the ``KEY=VALUE`` options of ``--db`` if any.
+    The ``vd.connect`` arguments that the ``KEY=VALUE`` options of ``--db`` stand for.
 
     A key the backend does not name is refused: most adapters would ignore it, and the
     command would then run on another database than the one meant.
     """
-    import vd
-
     if not db_options:
-        return vd.connect(backend)
+        return {}
     known = _connection_options(backend)
-    kwargs = {}
+    takes = ", ".join(known) or "none (it keeps nothing after the command)"
+    database = {}
     for option in db_options:
         key, sep, value = option.partition("=")
-        if not sep or key not in known:
-            takes = ", ".join(known) or "none (it keeps nothing after the command)"
+        if not sep:  # not repeated in the message: it may be a pasted key
             raise ValueError(
-                f"{backend} cannot use {key!r}: options are KEY=VALUE, "
-                f"and the keys {backend} takes are: {takes}"
+                f"a database option is KEY=VALUE; {backend} takes: {takes}"
             )
-        kwargs[key] = int(value) if isinstance(known[key], int) else value
-    return vd.connect(backend, **kwargs)
+        if key not in known:
+            raise ValueError(f"{backend} cannot use {key!r}; it takes: {takes}")
+        if not value:
+            raise ValueError(f"the database option {key!r} has no value")
+        if isinstance(known[key], int):
+            if not value.isdecimal():
+                raise ValueError(f"the database option {key!r} is a whole number")
+            value = int(value)
+        elif key in _PLACE_OPTIONS:
+            value = os.path.expanduser(value)
+        database[key] = value
+    return database
 
 
-def _warn_if_temporary(backend, db_options, *, flag="--db"):
+def _open_existing(backend, database: dict):
+    """Connect to a database to read it; a mistyped place is an error, not a new one."""
+    import vd
+
+    for key in _PLACE_OPTIONS:
+        place = database.get(key, ":memory:")
+        if place != ":memory:" and "://" not in place and not os.path.exists(place):
+            raise ValueError(f"there is no {backend} database at {place}")
+    return vd.connect(backend, **database)
+
+
+def _warn_if_temporary(backend, database: dict, *, flag="--db"):
     """Say so when documents were written to a database that ends with the command."""
-    if db_options:
-        return
-    place = next((o for o in _PLACE_OPTIONS if o in _connection_options(backend)), None)
+    known = _connection_options(backend)
+    place = next((option for option in _PLACE_OPTIONS if option in known), None)
     if place is None and backend != "memory":
         return  # a server, which keeps them
+    named = [database.get(key) for key in (place, *_ADDRESS_OPTIONS)]
+    if any(value not in (None, ":memory:") for value in named):
+        return
     advice = (
         f"To keep them, name a database: {flag} {place}=PLACE"
         if place
@@ -111,7 +135,8 @@ def cmd_export(args):
     import vd
 
     # Connect to backend
-    client = _connect(args.backend, getattr(args, "db", None))
+    database = _database(args.backend, getattr(args, "db", None))
+    client = _open_existing(args.backend, database)
 
     # Get collection
     collection = client.get_collection(args.collection)
@@ -132,7 +157,8 @@ def cmd_import(args):
     import vd
 
     # Connect to backend
-    client = _connect(args.backend, getattr(args, "db", None))
+    database = _database(args.backend, getattr(args, "db", None))
+    client = vd.connect(args.backend, **database)
 
     # Create or get collection
     try:
@@ -152,7 +178,7 @@ def cmd_import(args):
         )
 
     print(f"✓ Imported {count} documents")
-    _warn_if_temporary(args.backend, getattr(args, "db", None))
+    _warn_if_temporary(args.backend, database)
 
 
 def cmd_stats(args):
@@ -160,7 +186,8 @@ def cmd_stats(args):
     import vd
 
     # Connect and get collection
-    client = _connect(args.backend, getattr(args, "db", None))
+    database = _database(args.backend, getattr(args, "db", None))
+    client = _open_existing(args.backend, database)
     collection = client.get_collection(args.collection)
 
     # Get stats
@@ -192,7 +219,8 @@ def cmd_validate(args):
     import vd
 
     # Connect and get collection
-    client = _connect(args.backend, getattr(args, "db", None))
+    database = _database(args.backend, getattr(args, "db", None))
+    client = _open_existing(args.backend, database)
     collection = client.get_collection(args.collection)
 
     # Validate
@@ -223,11 +251,19 @@ def cmd_migrate(args):
     from vd.migration import _create_or_get_target
 
     # Source
-    source_client = _connect(args.source_backend, getattr(args, "source_db", None))
+    source_db = _database(args.source_backend, getattr(args, "source_db", None))
+    source_client = _open_existing(args.source_backend, source_db)
     source_coll = source_client.get_collection(args.source_collection)
 
-    # Target
-    target_client = _connect(args.target_backend, getattr(args, "target_db", None))
+    # Target (one client for one database: some allow no second one)
+    target_db = _database(args.target_backend, getattr(args, "target_db", None))
+    if target_db and (args.source_backend, source_db) == (
+        args.target_backend,
+        target_db,
+    ):
+        target_client = source_client
+    else:
+        target_client = vd.connect(args.target_backend, **target_db)
     target_coll, created = _create_or_get_target(
         target_client,
         args.target_collection,
@@ -265,9 +301,7 @@ def cmd_migrate(args):
         print(f"\nErrors:")
         for error in stats["errors"][:10]:  # Show first 10
             print(f"  {error}")
-    _warn_if_temporary(
-        args.target_backend, getattr(args, "target_db", None), flag="--target-db"
-    )
+    _warn_if_temporary(args.target_backend, target_db, flag="--target-db")
 
 
 def cmd_benchmark(args):
@@ -275,7 +309,8 @@ def cmd_benchmark(args):
     import vd
 
     # Connect and get collection
-    client = _connect(args.backend, getattr(args, "db", None))
+    database = _database(args.backend, getattr(args, "db", None))
+    client = _open_existing(args.backend, database)
     collection = client.get_collection(args.collection)
 
     print(f"Benchmarking search on {args.collection}...")
