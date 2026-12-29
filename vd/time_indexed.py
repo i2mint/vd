@@ -39,7 +39,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Sequence, Union
 
-from vd.backends._helpers import filtered_search
+from vd.backends._helpers import (
+    apply_client_filter,
+    filtered_search,
+    warn_not_read_on,
+)
 from vd.base import Document, Filter, Vector
 
 
@@ -220,8 +224,8 @@ class TimeIndexedCollection(MutableMapping):
     collection across process restarts).
 
     After a change made directly in the underlying collection, call :meth:`reindex`.
-    :meth:`search_window` notices documents added or removed there, but not a time
-    changed there, and :meth:`query_window` notices neither.
+    Until then :meth:`query_window` does not see it, and :meth:`search_window` can miss
+    it on a database that compares numbers only.
 
     Documents stored without ``epoch_field`` (by an earlier version, or directly) are
     found too, but while there are any, :meth:`search_window` filters the results itself.
@@ -242,6 +246,7 @@ class TimeIndexedCollection(MutableMapping):
         self._ts_parser = ts_parser
         self._ids: set[str] = set()  # of all documents, with a time or without
         self._without_epoch: set[str] = set()
+        self._text_is_refused = False  # by the database, in a comparison
         self._index: list[tuple[float, str]] = []
         self._ts_by_id: dict[str, float] = {}
         self._reindex_from_collection()
@@ -252,13 +257,17 @@ class TimeIndexedCollection(MutableMapping):
     def _stored_time(self, metadata: dict) -> Optional[float]:
         """The time (epoch seconds) that stored metadata says, or None."""
         ts = metadata.get(self._ts_field)
-        # the wrapper stores ISO text, which a custom parser may not read
-        for parse in (self._parse, to_datetime):
+        epochs = []
+        for parse in (to_datetime, self._parse):
             try:
-                return parse(ts).timestamp()
+                epochs.append(parse(ts).timestamp())
             except Exception:
-                continue
-        return None
+                epochs.append(None)
+        # The wrapper stores ISO text, which a custom parser may misread or not read.
+        # The number beside it tells that the text is the wrapper's.
+        iso, parsed = epochs
+        written_here = iso is not None and iso == metadata.get(self._epoch_field)
+        return iso if written_here or parsed is None else parsed
 
     def _time_metadata(self, ts: datetime) -> dict:
         """The metadata that says ``ts``: once to read, once to filter on."""
@@ -481,32 +490,68 @@ class TimeIndexedCollection(MutableMapping):
     ) -> Iterator[dict]:
         """Semantic search restricted to a time window.
 
-        The database filters on ``epoch_field``, when every document has it. Otherwise
-        the window is applied to the results, reading on until ``limit`` are found (see
-        :func:`vd.backends._helpers.filtered_search`): as exact, but slower.
+        The database filters on ``epoch_field``, when every document has it, and on the
+        ISO text too where it can compare text, for a document that was changed directly
+        in it. Otherwise the window is applied to the results, reading on until ``limit``
+        are found: as exact, but slower.
         """
         lo = to_datetime(start).timestamp() if start is not None else float("-inf")
         hi = to_datetime(end).timestamp() if end is not None else float("inf")
-        bounds: dict[str, Any] = {}
-        if start is not None:
-            bounds["$gte"] = lo
-        if end is not None:
-            bounds["$lt"] = hi
+        ops = {"$gte": start, "$lt": end}
+        number = {
+            op: to_datetime(t).timestamp() for op, t in ops.items() if t is not None
+        }
+        text = {op: to_iso(t) for op, t in ops.items() if t is not None}
 
         def in_window(metadata: dict) -> bool:
             ts = self._stored_time(metadata)
             return ts is not None and lo <= ts < hi
 
-        def nearest(n: int, filter: Filter = filt or {}) -> list[dict]:
-            return list(self._coll.search(query, limit=n, filter=filter, **kwargs))
+        def hits(window: Filter) -> list[dict]:
+            both = {"$and": [window, filt]} if window and filt else window or filt or {}
 
-        if not bounds:
-            yield from nearest(limit)
-        elif self._without_epoch or len(self._coll) != len(self._ids):
-            yield from filtered_search(nearest, in_window, limit=limit)
+            def nearest(n: int) -> list[dict]:
+                return list(self._coll.search(query, limit=n, filter=both, **kwargs))
+
+            return _search_on(nearest, in_window if number else None, limit=limit)
+
+        by_number: Filter = {self._epoch_field: number}
+        by_either: Filter = {"$or": [by_number, {self._ts_field: text}]}
+        if not number or self._without_epoch or len(self._coll) != len(self._ids):
+            found = hits({})
+        elif self._text_is_refused:
+            found = hits(by_number)
         else:
-            window: Filter = {self._epoch_field: bounds}
-            yield from nearest(limit, {"$and": [window, filt]} if filt else window)
+            try:
+                found = hits(by_either)
+            except Exception:  # several databases compare numbers only
+                found = hits(by_number)
+                self._text_is_refused = True
+        yield from found
+
+
+def _search_on(
+    nearest: Callable[[int], list[dict]],
+    keep: Optional[Callable[[dict], bool]],
+    *,
+    limit: int,
+) -> list[dict]:
+    """The ``limit`` nearest results whose metadata ``keep`` accepts.
+
+    It asks for ``limit`` first, which every database allows, and reads on only when some
+    of those were not kept.
+    """
+    found = nearest(limit)
+    if keep is None:
+        return found
+    hits = apply_client_filter(found, keep, limit=limit)
+    if len(hits) >= limit or len(found) < limit:
+        return hits
+    try:
+        return filtered_search(nearest, keep, limit=limit)
+    except Exception as error:
+        warn_not_read_on(error)
+        return hits
 
 
 # Window alignment helper -----------------------------------------------------

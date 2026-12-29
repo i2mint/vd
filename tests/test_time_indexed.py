@@ -407,3 +407,66 @@ def test_a_rare_time_is_found_far_down_the_ranking(n):
     news = TimeIndexedCollection(base)
     hits = [h["id"] for h in news.search_window([1.0, 0.0], limit=5, **DAY)]
     assert hits == [f"d{i}" for i in range(500 - n, min(500, 505 - n))]
+
+
+@pytest.mark.parametrize("backend", ["memory", "faiss", "sqlite_vec"])
+def test_changes_behind_the_wrapper_that_keep_the_count(backend):
+    pytest.importorskip(backend.replace("memory", "vd"))
+    base = connect(backend).create_collection("swap", dimension=2)
+    news = TimeIndexedCollection(base)
+    for key in "abc":
+        news[key] = _doc(key, "2025-03-13T09:00:00")
+    base["a"] = _doc("a", "2025-03-13T09:00:00+00:00", edited=True)
+    del base["b"]
+    base["z"] = _doc("z", "2025-03-13T10:00:00+00:00")
+    assert _ids(news.search_window([1.0, 0.0], **DAY)) == ["a", "c", "z"]
+
+
+def test_a_database_that_refuses_large_pages_still_answers():
+    class Capped:
+        def __init__(self, base):
+            self.base = base
+
+        def __getattr__(self, name):
+            return getattr(self.base, name)
+
+        def __iter__(self):
+            return iter(self.base)
+
+        def __len__(self):
+            return len(self.base)
+
+        def __getitem__(self, key):
+            return self.base[key]
+
+        def search(self, query, *, limit, **kwargs):
+            if limit > 50:
+                raise ValueError("limit > 50")
+            return self.base.search(query, limit=limit, **kwargs)
+
+    base = connect("memory").create_collection("capped")
+    for i in range(100):
+        day = 13 if i % 2 else 14
+        base[f"d{i}"] = Document(f"d{i}", "x", [1.0, i / 100], {"ts": f"2025-03-{day}"})
+    news = TimeIndexedCollection(Capped(base))
+    with pytest.warns(UserWarning, match="limit > 50"):
+        hits = _ids(news.search_window([1.0, 0.0], limit=10, **DAY))
+    assert hits == ["d1", "d3", "d5", "d7", "d9"]
+
+
+def test_a_parser_that_misreads_iso_does_not_change_a_stored_time():
+    def day_first(ts):
+        year_or_day, month, rest = ts.replace("/", "-").split("-", 2)
+        if len(year_or_day) == 4:  # misread: 2025-03-04 as the 3rd of April
+            return datetime(int(year_or_day), int(rest[:2]), int(month))
+        return datetime(int(rest), int(month), int(year_or_day))
+
+    base = connect("memory").create_collection("dayfirst")
+    TimeIndexedCollection(base, ts_parser=day_first)["a"] = _doc("a", "04/03/2025")
+    stored = dict(base["a"].metadata)
+    again = TimeIndexedCollection(base, ts_parser=day_first)
+    again.reindex(write=True)
+    assert base["a"].metadata == stored
+    assert _ids(
+        again.search_window([1.0, 0.0], start="2025-03-04", end="2025-03-05")
+    ) == ["a"]
