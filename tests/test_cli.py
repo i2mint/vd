@@ -222,3 +222,114 @@ def test_migrate_keeps_the_metric(shared, monkeypatch, capsys):
     source["a"] = Document(id="a", text="t", vector=[1.0, 2.0])
     assert run(monkeypatch, "migrate", "memory", "far", "memory", "copy") == 0
     assert (shared["copy"].metric, shared["copy"].dimension) == ("l2", 2)
+
+
+def _write_docs(path, *ids):
+    path.write_text(
+        "\n".join(
+            json.dumps({"id": i, "text": i, "vector": [1.0, 0.0]}) for i in ids
+        )
+    )
+    return str(path)
+
+
+@pytest.mark.parametrize(
+    "backend, option",
+    [
+        ("chroma", "persist_directory={}/db"),
+        ("faiss", "path={}/db"),
+        ("sqlite_vec", "path={}/docs.db"),
+    ],
+)
+def test_import_then_export_through_a_database_on_disk(
+    monkeypatch, capsys, tmp_path, backend, option
+):
+    try:
+        vd.connect(backend)
+    except Exception as error:  # the client library, or sqlite's extension support
+        pytest.skip(f"{backend} cannot run here: {error}")
+    db = ("--db", option.format(tmp_path))
+    source = _write_docs(tmp_path / "in.jsonl", "x", "y")
+    copy = tmp_path / "out.jsonl"
+    assert run(monkeypatch, "import", backend, "docs", "-i", source, *db) == 0
+    assert "temporary" not in capsys.readouterr().err
+    assert run(monkeypatch, "export", backend, "docs", "-o", str(copy), *db) == 0
+    ids = {json.loads(line)["id"] for line in copy.read_text().splitlines()}
+    assert ids == {"x", "y"}
+
+
+@pytest.fixture
+def connections(monkeypatch):
+    """The ``(backend, options)`` of every ``vd.connect``, which returns one memory client."""
+    client, seen = vd.connect("memory"), []
+    client.create_collection("docs")["a"] = Document(id="a", text="t", vector=[1.0])
+
+    def connect(backend, **options):
+        seen.append((backend, options))
+        return client
+
+    monkeypatch.setattr(vd, "connect", connect)
+    return seen
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [("stats",), ("validate",), ("benchmark", "--queries", "1"), ("export", "-o", "OUT")],
+)
+def test_every_command_opens_the_database_it_is_given(
+    connections, monkeypatch, tmp_path, argv
+):
+    command, *rest = [str(tmp_path / "o") if a == "OUT" else a for a in argv]
+    db = ("--db", "host=db.example", "--db", "port=7000")
+    pytest.importorskip("redis")
+    assert run(monkeypatch, command, "redis", "docs", *rest, *db) == 0
+    assert connections == [("redis", {"host": "db.example", "port": 7000})]
+
+
+def test_migrate_opens_two_databases(connections, monkeypatch, capsys):
+    pytest.importorskip("chromadb")
+    pytest.importorskip("faiss")
+    argv = ("migrate", "chroma", "docs", "faiss", "copy")
+    options = ("--source-db", "persist_directory=a=b", "--target-db", "path=f")
+    assert run(monkeypatch, *argv, *options) == 0
+    assert connections == [
+        ("chroma", {"persist_directory": "a=b"}),
+        ("faiss", {"path": "f"}),
+    ]
+    assert "temporary" not in capsys.readouterr().err
+    assert run(monkeypatch, *argv) == 0
+    assert "--target-db path=PLACE" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("option", ["path=./db", "persist_directory", "=x"])
+def test_an_option_the_backend_does_not_have_is_refused(
+    connections, monkeypatch, capsys, option
+):
+    pytest.importorskip("chromadb")
+    assert run(monkeypatch, "stats", "chroma", "docs", "--db", option) == 1
+    err = capsys.readouterr().err
+    assert "Error: chroma cannot use" in err and "persist_directory" in err
+    assert connections == []
+
+
+def test_import_into_a_temporary_database_says_so(monkeypatch, capsys, tmp_path):
+    source = _write_docs(tmp_path / "in.jsonl", "x")
+    assert run(monkeypatch, "import", "memory", "docs", "-i", source) == 0
+    captured = capsys.readouterr()
+    assert "Imported 1 documents" in captured.out
+    assert "Warning: memory used a temporary database" in captured.err
+    assert run(monkeypatch, "stats", "memory", "docs", "--db", "path=x") == 1
+    assert "keeps nothing" in capsys.readouterr().err
+
+
+def test_migrate_into_a_database_on_disk_keeps_the_documents(
+    shared, monkeypatch, tmp_path
+):
+    pytest.importorskip("faiss")
+    memory, real = shared, vd.util.connect
+    monkeypatch.setattr(
+        vd, "connect", lambda b, **kw: memory if b == "memory" else real(b, **kw)
+    )
+    place = ("--target-db", f"path={tmp_path / 'db'}")
+    assert run(monkeypatch, "migrate", "memory", "docs", "faiss", "docs", *place) == 0
+    assert set(real("faiss", path=str(tmp_path / "db"))["docs"]) == {"a", "b"}
