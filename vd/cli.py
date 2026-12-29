@@ -7,9 +7,108 @@ exporting/importing collections, health checks, and more.
 """
 
 import argparse
-import json
+import inspect
+import os
 import sys
-from pathlib import Path
+
+#: The options with which an in-process backend keeps its database in a file or folder.
+_PLACE_OPTIONS = ("persist_directory", "path")
+
+#: The place that stands for a database in memory, for the backends that have one.
+_IN_MEMORY = ":memory:"
+
+#: The options with which such a backend connects to a server instead.
+_ADDRESS_OPTIONS = ("url", "host", "uri", "location")
+
+
+def _connection_options(backend) -> dict:
+    """``{name: default}`` of what a backend's client accepts to choose a database."""
+    from vd.util import get_backend
+
+    parameters = inspect.signature(get_backend(backend).__init__).parameters.values()
+    return {
+        p.name: p.default
+        for p in parameters
+        if p.kind is p.KEYWORD_ONLY and p.name != "embedder"
+    }
+
+
+def _database(backend, db_options=None) -> dict:
+    """
+    The ``vd.connect`` arguments that the ``KEY=VALUE`` options of ``--db`` stand for.
+
+    A key the backend does not name is refused: most adapters would ignore it, and the
+    command would then run on another database than the one meant.
+    """
+    if not db_options:
+        return {}
+    known = _connection_options(backend)
+    takes = ", ".join(known) or "none (it keeps nothing after the command)"
+    database = {}
+    for option in db_options:
+        key, sep, value = option.partition("=")
+        if not sep:  # not repeated in the message: it may be a pasted key
+            raise ValueError(
+                f"a database option is KEY=VALUE; {backend} takes: {takes}"
+            )
+        if key not in known:
+            raise ValueError(f"{backend} cannot use {key!r}; it takes: {takes}")
+        if not value:
+            raise ValueError(f"the database option {key!r} has no value")
+        if isinstance(known[key], int):
+            if not value.isdecimal():
+                raise ValueError(f"the database option {key!r} is a whole number")
+            value = int(value)
+        elif value == _IN_MEMORY and key in _PLACE_OPTIONS:
+            if known[key] != _IN_MEMORY:
+                raise ValueError(
+                    f"{backend} would make a folder named {_IN_MEMORY}; leave {key!r} out "
+                    "for a temporary database"
+                )
+        elif key in (*_PLACE_OPTIONS, "uri"):
+            value = os.path.expanduser(value)
+        database[key] = value
+    return database
+
+
+def _open_existing(backend, database: dict):
+    """Connect to a database to read it; a mistyped place is an error, not a new one."""
+    import vd
+
+    for key in (*_PLACE_OPTIONS, "uri"):
+        place = database.get(key, _IN_MEMORY)
+        if place != _IN_MEMORY and "://" not in place and not os.path.exists(place):
+            raise ValueError(f"there is no {backend} database at {place}")
+    return vd.connect(backend, **database)
+
+
+def _real(database: dict) -> dict:
+    """``database`` with its places in full, so that two spellings of one compare equal."""
+    places = {k: os.path.realpath(database[k]) for k in _PLACE_OPTIONS if k in database}
+    return {**database, **places}
+
+
+def _warn_if_temporary(backend, database: dict, *, flag="--db"):
+    """Say so when documents were written to a database that ends with the command."""
+    known = _connection_options(backend)
+    place = next((option for option in _PLACE_OPTIONS if option in known), None)
+    if place is None and backend != "memory":
+        return  # a server, which keeps them
+    named = [database.get(key) for key in (place, *_ADDRESS_OPTIONS)]
+    if any(
+        value and not value.startswith((_IN_MEMORY, "memory://")) for value in named
+    ):
+        return
+    advice = (
+        f"To keep them, name a database: {flag} {place}=PLACE"
+        if place
+        else "To keep them, use another backend"
+    )
+    print(
+        f"Warning: {backend} used a temporary database, which ends with this command, "
+        f"and the documents with it. {advice}",
+        file=sys.stderr,
+    )
 
 
 def cmd_backends(args):
@@ -53,7 +152,8 @@ def cmd_export(args):
     import vd
 
     # Connect to backend
-    client = vd.connect(args.backend)
+    database = _database(args.backend, getattr(args, "db", None))
+    client = _open_existing(args.backend, database)
 
     # Get collection
     collection = client.get_collection(args.collection)
@@ -74,7 +174,8 @@ def cmd_import(args):
     import vd
 
     # Connect to backend
-    client = vd.connect(args.backend)
+    database = _database(args.backend, getattr(args, "db", None))
+    client = vd.connect(args.backend, **database)
 
     # Create or get collection
     try:
@@ -84,15 +185,17 @@ def cmd_import(args):
         collection = client.get_collection(args.collection)
         print(f"Using existing collection: {args.collection}")
 
-    # Import
-    count = vd.import_collection(
-        collection,
-        args.input,
-        format=args.format,
-        skip_existing=args.skip_existing,
-    )
+    # Import (closing the client: some backends write to disk only then)
+    with client:
+        count = vd.import_collection(
+            collection,
+            args.input,
+            format=args.format,
+            skip_existing=args.skip_existing,
+        )
 
     print(f"✓ Imported {count} documents")
+    _warn_if_temporary(args.backend, database)
 
 
 def cmd_stats(args):
@@ -100,7 +203,8 @@ def cmd_stats(args):
     import vd
 
     # Connect and get collection
-    client = vd.connect(args.backend)
+    database = _database(args.backend, getattr(args, "db", None))
+    client = _open_existing(args.backend, database)
     collection = client.get_collection(args.collection)
 
     # Get stats
@@ -132,7 +236,8 @@ def cmd_validate(args):
     import vd
 
     # Connect and get collection
-    client = vd.connect(args.backend)
+    database = _database(args.backend, getattr(args, "db", None))
+    client = _open_existing(args.backend, database)
     collection = client.get_collection(args.collection)
 
     # Validate
@@ -163,11 +268,17 @@ def cmd_migrate(args):
     from vd.migration import _create_or_get_target
 
     # Source
-    source_client = vd.connect(args.source_backend)
+    source_db = _database(args.source_backend, getattr(args, "source_db", None))
+    source_client = _open_existing(args.source_backend, source_db)
     source_coll = source_client.get_collection(args.source_collection)
 
-    # Target
-    target_client = vd.connect(args.target_backend)
+    # Target (one client for one database: some allow no second one)
+    target_db = _database(args.target_backend, getattr(args, "target_db", None))
+    same_backend = args.source_backend == args.target_backend
+    if same_backend and target_db and _real(source_db) == _real(target_db):
+        target_client = source_client
+    else:
+        target_client = vd.connect(args.target_backend, **target_db)
     target_coll, created = _create_or_get_target(
         target_client,
         args.target_collection,
@@ -184,14 +295,15 @@ def cmd_migrate(args):
 
     print(f"Migrating from {args.source_backend} to {args.target_backend}...")
 
-    # Migrate
-    stats = vd.migrate_collection(
-        source_coll,
-        target_coll,
-        batch_size=args.batch_size,
-        preserve_vectors=not args.recompute_vectors,
-        progress_callback=progress,
-    )
+    # Migrate (closing the target: some backends write to disk only then)
+    with target_client:
+        stats = vd.migrate_collection(
+            source_coll,
+            target_coll,
+            batch_size=args.batch_size,
+            preserve_vectors=not args.recompute_vectors,
+            progress_callback=progress,
+        )
 
     print()  # New line after progress
     print("\nMigration complete!")
@@ -204,6 +316,7 @@ def cmd_migrate(args):
         print(f"\nErrors:")
         for error in stats["errors"][:10]:  # Show first 10
             print(f"  {error}")
+    _warn_if_temporary(args.target_backend, target_db, flag="--target-db")
 
 
 def cmd_benchmark(args):
@@ -211,7 +324,8 @@ def cmd_benchmark(args):
     import vd
 
     # Connect and get collection
-    client = vd.connect(args.backend)
+    database = _database(args.backend, getattr(args, "db", None))
+    client = _open_existing(args.backend, database)
     collection = client.get_collection(args.collection)
 
     print(f"Benchmarking search on {args.collection}...")
@@ -260,6 +374,19 @@ def cmd_benchmark(args):
     print(f"Throughput: {results['queries_per_second']:.1f} queries/sec")
 
 
+def _add_db_option(parser, flag="--db", *, whose="the"):
+    """Give a command the option that says which database to open."""
+    parser.add_argument(
+        flag,
+        action="append",
+        metavar="KEY=VALUE",
+        help=f"Which database {whose} backend opens, as an option of vd.connect "
+        "(persist_directory=./db for chroma, path=docs.db for sqlite_vec, "
+        "url=http://localhost:6333 for qdrant); repeat for several. "
+        "Without it, the backend's default",
+    )
+
+
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
@@ -273,20 +400,21 @@ Examples:
   # Get installation instructions
   vd install chroma
 
-  # Export a collection
-  vd export memory my_docs -o backup.jsonl
+  # Import a collection into a database on disk
+  vd import chroma my_docs -i backup.jsonl --db persist_directory=./db
 
-  # Import a collection
-  vd import chroma my_docs -i backup.jsonl
+  # Export a collection
+  vd export chroma my_docs -o backup.jsonl --db persist_directory=./db
 
   # Get collection statistics
-  vd stats memory my_docs
+  vd stats chroma my_docs --db persist_directory=./db
 
   # Migrate between backends
-  vd migrate memory my_docs chroma my_docs
+  vd migrate chroma my_docs sqlite_vec my_docs \\
+      --source-db persist_directory=./db --target-db path=docs.db
 
   # Benchmark search
-  vd benchmark memory my_docs -q "test query"
+  vd benchmark chroma my_docs -q "test query" --db persist_directory=./db
         """,
     )
 
@@ -321,6 +449,7 @@ Examples:
     export_parser.add_argument(
         "--no-vectors", action="store_true", help="Exclude vectors"
     )
+    _add_db_option(export_parser)
     export_parser.set_defaults(func=cmd_export)
 
     # Import command
@@ -332,6 +461,7 @@ Examples:
     import_parser.add_argument(
         "--skip-existing", action="store_true", help="Skip existing documents"
     )
+    _add_db_option(import_parser)
     import_parser.set_defaults(func=cmd_import)
 
     # Stats command
@@ -339,12 +469,14 @@ Examples:
     stats_parser.add_argument("backend", help="Backend name")
     stats_parser.add_argument("collection", help="Collection name")
     stats_parser.add_argument("-v", "--verbose", action="store_true")
+    _add_db_option(stats_parser)
     stats_parser.set_defaults(func=cmd_stats)
 
     # Validate command
     validate_parser = subparsers.add_parser("validate", help="Validate a collection")
     validate_parser.add_argument("backend", help="Backend name")
     validate_parser.add_argument("collection", help="Collection name")
+    _add_db_option(validate_parser)
     validate_parser.set_defaults(func=cmd_validate)
 
     # Migrate command
@@ -359,6 +491,8 @@ Examples:
     migrate_parser.add_argument(
         "--recompute-vectors", action="store_true", help="Recompute embeddings"
     )
+    _add_db_option(migrate_parser, "--source-db", whose="the source")
+    _add_db_option(migrate_parser, "--target-db", whose="the target")
     migrate_parser.set_defaults(func=cmd_migrate)
 
     # Benchmark command
@@ -368,6 +502,7 @@ Examples:
     benchmark_parser.add_argument("-q", "--query", default="test query")
     benchmark_parser.add_argument("--queries", type=int, default=100)
     benchmark_parser.add_argument("--limit", type=int, default=10)
+    _add_db_option(benchmark_parser)
     benchmark_parser.set_defaults(func=cmd_benchmark)
 
     # Parse args

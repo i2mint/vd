@@ -44,6 +44,7 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
+from urllib.parse import urlsplit
 from typing import Any, Callable, Iterable, Iterator, Optional
 
 try:
@@ -522,6 +523,21 @@ class WeaviateCollection(AbstractCollection):
 # --------------------------------------------------------------------------- #
 
 
+def _local_address(
+    url: Optional[str], *, host: Optional[str], port: int, grpc_port: int
+) -> dict:
+    """Where a self-hosted server is: at ``host`` and ``port``, or at an http ``url``."""
+    if host is None and url is not None:
+        parts = urlsplit(url if "://" in url else f"http://{url}")
+        if parts.scheme != "http" or not parts.hostname:
+            raise ValueError(
+                "Weaviate: a cloud url= needs api_key= too; for a self-hosted server "
+                "give host= and port=, or an http:// url."
+            )
+        host, port = parts.hostname, parts.port or port
+    return {"host": host or "localhost", "port": port, "grpc_port": grpc_port}
+
+
 @register_backend("weaviate")
 class WeaviateClient(AbstractClient):
     """
@@ -552,8 +568,8 @@ class WeaviateClient(AbstractClient):
     Connection selection logic
     --------------------------
     1. ``url`` + ``api_key`` → ``connect_to_weaviate_cloud``
-    2. ``host`` → ``connect_to_local(host=host, port=port, grpc_port=grpc_port)``
-    3. (default) → ``connect_to_local()`` (localhost:8080/50051)
+    2. ``host``, or an http ``url`` → ``connect_to_local`` at that host and port
+    3. (default) → ``connect_to_local`` at localhost:8080/50051, or the ports given
 
     Examples
     --------
@@ -583,14 +599,10 @@ class WeaviateClient(AbstractClient):
                 cluster_url=url,
                 auth_credentials=weaviate.classes.init.Auth.api_key(api_key),
             )
-        elif host is not None:
-            self._client = weaviate.connect_to_local(
-                host=host,
-                port=port,
-                grpc_port=grpc_port,
-            )
         else:
-            self._client = weaviate.connect_to_local()
+            self._client = weaviate.connect_to_local(
+                **_local_address(url, host=host, port=port, grpc_port=grpc_port)
+            )
 
         # Map vd name → Weaviate class name for all collections in this session.
         # Populated by create_collection; discovered lazily by list_collections.
@@ -921,12 +933,10 @@ class NativeAsyncWeaviateClient(AsyncAbstractClient):
                 cluster_url=url,
                 auth_credentials=weaviate.classes.init.Auth.api_key(api_key),
             )
-        elif host is not None:
-            self._client = weaviate.use_async_with_local(
-                host=host, port=port, grpc_port=grpc_port
-            )
         else:
-            self._client = weaviate.use_async_with_local()
+            self._client = weaviate.use_async_with_local(
+                **_local_address(url, host=host, port=port, grpc_port=grpc_port)
+            )
         self._connect_lock = asyncio.Lock()
 
     async def _connected(self) -> Any:

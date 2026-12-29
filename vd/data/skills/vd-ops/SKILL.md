@@ -44,9 +44,9 @@ written; `import_collection` returns the number imported.
 CLI:
 
 ```bash
-vd export memory my_docs -o backup.jsonl
-vd export memory my_docs -o backup.json -f json
-vd import chroma my_docs -i backup.jsonl
+vd import chroma my_docs -i backup.jsonl --db persist_directory=./db
+vd export chroma my_docs -o copy.jsonl --db persist_directory=./db
+vd export chroma my_docs -o copy.json -f json --db persist_directory=./db
 ```
 
 Choose a format:
@@ -110,7 +110,8 @@ vd.copy_collection(
 CLI:
 
 ```bash
-vd migrate memory source_docs chroma target_docs
+vd migrate chroma source_docs sqlite_vec target_docs \
+    --source-db persist_directory=./db --target-db path=docs.db
 ```
 
 `preserve_vectors=True` is almost always what you want — re-embedding can
@@ -149,7 +150,7 @@ diverse_ids = vd.sample_collection(docs, n=10, method="diverse")
 CLI:
 
 ```bash
-vd stats memory my_docs       # add -v for verbose
+vd stats chroma my_docs --db persist_directory=./db   # add -v for verbose
 vd validate memory my_docs
 ```
 
@@ -204,8 +205,12 @@ throughput in seconds — multiply by 1000 for ms when reporting.
 ## CLI cheat sheet
 
 The `vd` CLI is installed as a `[project.scripts]` entry point. All commands
-take `<backend>` as the first positional and read backend config from env vars
-or `--persist-directory` flags as needed:
+that open a collection take `<backend>` as the first positional and
+`--db KEY=VALUE` (repeatable) to say which database: the same options as
+`vd.connect(backend, ...)`. `mongodb`, `pgvector`, `pinecone` and `turbopuffer`
+read their address or key from an environment variable; the key of another
+hosted server would be visible on the command line, so use the Python functions
+for that.
 
 ```bash
 vd backends                          # every vector database vd knows about
@@ -215,7 +220,7 @@ vd stats <backend> <collection>      # stats (-v for verbose)
 vd validate <backend> <collection>   # integrity check
 vd export <backend> <collection> -o <file>  [-f jsonl|json|directory]
 vd import <backend> <collection> -i <file>
-vd migrate <src_be> <src_coll> <tgt_be> <tgt_coll>
+vd migrate <src_be> <src_coll> <tgt_be> <tgt_coll>  [--source-db K=V] [--target-db K=V]
 vd benchmark <backend> <collection> -q "query" --queries 100
 ```
 
@@ -242,9 +247,9 @@ Python functions.
   the package knows about (empty text, missing vectors). It does not catch
   semantic issues like "all my embeddings are zero vectors" — for that, look
   at `find_outliers` or visual sampling.
-- **CLI persistence for `chroma`** typically reads `--persist-directory` or a
-  `VD_*` env var (see `vd-backend-choose`). If a CLI command silently uses
-  in-memory state when you wanted disk, that's the cause.
+- **Without `--db`, an in-process backend opens a temporary database** (`chroma`,
+  `qdrant`, `faiss`, `lancedb`, `duckdb`, `sqlite_vec`): `vd import` then warns that
+  the documents end with the command, and `vd export` finds no collection.
 
 ## See also
 
