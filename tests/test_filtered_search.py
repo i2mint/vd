@@ -2,6 +2,7 @@
 
 import asyncio
 import math
+import random
 import warnings
 
 import pytest
@@ -68,6 +69,48 @@ def test_a_full_page_or_a_whole_collection_is_no_reason_to_warn():
         assert _search_all(docs, RARE, limit=5, most=301)[0] == ["d3", "d299"]
 
 
+def test_a_failure_to_read_on_keeps_what_was_found():
+    docs = list(_docs({3, 299}))
+
+    def candidates(n):
+        if n > 20:
+            raise RuntimeError("too many")
+        return docs[:n]
+
+    with pytest.warns(UserWarning, match="could not read on .*too many"):
+        hits = _helpers.filtered_search(candidates, RARE, limit=2)
+    assert [hit["id"] for hit in hits] == ["d3"]
+    with pytest.raises(RuntimeError):  # the first time, it is the caller's to handle
+        _helpers.filtered_search(candidates, RARE, limit=3)
+
+
+@pytest.mark.filterwarnings("error")
+def test_a_whole_faiss_index_is_read_without_a_warning():
+    pytest.importorskip("faiss")
+    collection = vd.connect("faiss").create_collection("small", dimension=2)
+    collection.add_documents(_docs({N_DOCS - 1}))
+    hits = collection.search([1.0, 0.0], limit=2, filter=RARE)
+    assert [hit["id"] for hit in hits] == [f"d{N_DOCS - 1}"]
+
+
+def test_sqlite_ranks_dot_exactly_when_norms_differ():
+    pytest.importorskip("sqlite_vec")
+    rng = random.Random(0)
+    query = [rng.gauss(0, 1e-3) for _ in range(8)]
+    docs = {f"d{i}": [rng.gauss(0, 1e3) for _ in range(8)] for i in range(200)}
+    docs["zero"] = [0.0] * 8
+    collection = vd.connect("sqlite_vec").create_collection(
+        "dots", dimension=8, metric="dot"
+    )
+    for key, vector in docs.items():
+        collection[key] = vd.Document(id=key, text=key, vector=vector)
+    found = {hit["id"]: hit["score"] for hit in collection.search(query, limit=201)}
+    exact = {k: sum(a * b for a, b in zip(query, v)) for k, v in docs.items()}
+    assert found == pytest.approx(exact, rel=1e-4, abs=1e-4)
+    assert next(iter(found)) == max(exact, key=exact.get)
+
+
+@pytest.mark.filterwarnings("ignore:This filtered search read")
 def test_a_page_larger_than_the_most_is_still_asked_for():
     assert _search_all(_docs({299}), RARE, limit=300, most=50)[1] == [300]
     many = _helpers.MAX_FILTERED_CANDIDATES  # asked at once, as before

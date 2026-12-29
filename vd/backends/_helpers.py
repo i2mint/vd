@@ -137,6 +137,14 @@ def _next_fetch(
     return min(fetch * OVERFETCH_FACTOR, most)
 
 
+def _warn_not_read_on(error: Exception) -> None:
+    warnings.warn(
+        f"This filtered search could not read on ({type(error).__name__}: {error}); "
+        "there may be more matches further away.",
+        stacklevel=4,
+    )
+
+
 def filtered_search(
     candidates: Callable[[int], list[SearchResult]],
     filter: Optional[Filter],
@@ -152,7 +160,8 @@ def filtered_search(
     :data:`OVERFETCH_FACTOR` times as many while the page is not full, so that a rare
     match far down the ranking is found, as the memory backend finds it. It gives up,
     with a warning, at ``most`` candidates: what the engine allows for one query, by
-    default :data:`MAX_FILTERED_CANDIDATES`. Without a filter it asks once.
+    default :data:`MAX_FILTERED_CANDIDATES`. When asking for more fails, it warns and
+    returns what it has. Without a filter it asks once.
 
     >>> def candidates(n):
     ...     docs = [{"id": i, "metadata": {"rare": i == 700}} for i in range(1000)]
@@ -160,9 +169,15 @@ def filtered_search(
     >>> [hit["id"] for hit in filtered_search(candidates, {"rare": True}, limit=1)]
     [700]
     """
-    fetch = _first_fetch(limit, filter, most)
+    fetch, hits = _first_fetch(limit, filter, most), None
     while True:
-        found = candidates(fetch)
+        try:
+            found = candidates(fetch)
+        except Exception as error:
+            if hits is None:
+                raise
+            _warn_not_read_on(error)
+            return hits
         hits = apply_client_filter(found, filter, limit=limit)
         if not filter:
             return hits
@@ -180,9 +195,15 @@ async def filtered_search_async(
     most: Optional[int] = None,
 ) -> list[SearchResult]:
     """:func:`filtered_search` for a ``candidates`` that is awaited."""
-    fetch = _first_fetch(limit, filter, most)
+    fetch, hits = _first_fetch(limit, filter, most), None
     while True:
-        found = await candidates(fetch)
+        try:
+            found = await candidates(fetch)
+        except Exception as error:
+            if hits is None:
+                raise
+            _warn_not_read_on(error)
+            return hits
         hits = apply_client_filter(found, filter, limit=limit)
         if not filter:
             return hits

@@ -59,6 +59,7 @@ except ImportError as e:  # pragma: no cover
 from vd.backends._helpers import (
     filtered_search,
     filtered_search_async,
+    overfetch_limit,
     score_from_distance,
 )
 from vd.base import (
@@ -371,6 +372,8 @@ class RedisCollection(AbstractCollection):
                     q, query_params={"vec": query_bytes}
                 )
             except Exception:
+                if fetch > overfetch_limit(limit, filter):  # it answered before
+                    raise
                 # Index may exist structurally but contain no vectors yet.
                 return []
 
@@ -413,6 +416,8 @@ class RedisCollection(AbstractCollection):
             try:
                 response = self._redis.ft(self._index_name).search(q)
             except Exception:
+                if fetch > overfetch_limit(limit, filter):
+                    raise
                 return []
             results: list[SearchResult] = []
             for doc in response.docs:
@@ -929,6 +934,8 @@ class NativeAsyncRedisCollection(AsyncAbstractCollection):
                     q, query_params={"vec": _to_float32_bytes(vector)}
                 )
             except Exception:
+                if fetch > overfetch_limit(limit, filter):
+                    raise
                 return []
             return _docs_to_results(response.docs, self.metric)
 

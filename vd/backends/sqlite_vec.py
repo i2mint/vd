@@ -59,12 +59,13 @@ def _open(path: str) -> sqlite3.Connection:
 #: Largest ``k`` that sqlite-vec accepts in a nearest-neighbour query.
 _MAX_K = 4096
 
-#: sqlite-vec ranks by L2, L1 or cosine distance only. This ranks by inner product, from
-#: ``2 * q.x = |q|**2 + |x|**2 - |q - x|**2``, over all vectors (as its own queries do).
-#: Parameters: the query, the origin, the query, the origin, and how many.
+#: sqlite-vec ranks by L2, L1 or cosine distance only. This ranks by inner product, the
+#: cosine similarity times both norms, over all vectors (as its own queries do). The
+#: cosine distance of a zero vector is NULL. Parameters: the query, the origin, the
+#: query, the origin, and how many.
 _NEAREST_BY_DOT = """
-SELECT rowid, (pow(vec_distance_L2(embedding, ?), 2) - pow(vec_distance_L2(embedding, ?), 2)
-               - pow(vec_distance_L2(?, ?), 2)) / 2 AS distance
+SELECT rowid, -coalesce(1 - vec_distance_cosine(embedding, ?), 0)
+              * vec_distance_L2(embedding, ?) * vec_distance_L2(?, ?) AS distance
 FROM {} ORDER BY distance LIMIT ?
 """
 

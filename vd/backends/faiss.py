@@ -180,7 +180,9 @@ class FaissCollection(AbstractCollection):
                 )
             return results
 
-        return filtered_search(candidates, filter, limit=limit, most=self._index.ntotal)
+        # one more than there are: having read them all is no reason to warn
+        most = self._index.ntotal + 1
+        return filtered_search(candidates, filter, limit=limit, most=most)
 
     # ----- persistence ---------------------------------------------------- #
 
