@@ -14,6 +14,7 @@ import types
 import pytest
 
 import vd
+from vd import Document
 from vd.util import _backends
 
 
@@ -191,3 +192,13 @@ def test_recorded_metric_is_read_from_the_schema(tpuf):
         raise RuntimeError
 
     assert tpuf._recorded_metric(types.SimpleNamespace(schema=fail)) is None
+
+
+def test_a_filtered_search_reads_on_until_it_finds_the_match(client):
+    collection = client.create_collection("ranked")
+    for i in range(150):
+        collection[f"d{i}"] = Document(
+            id=f"d{i}", text="t", vector=[1.0, i / 150], metadata={"last": i == 149}
+        )
+    hits = collection.search([1.0, 0.0], limit=1, filter={"last": True})
+    assert [hit["id"] for hit in hits] == ["d149"]

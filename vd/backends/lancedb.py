@@ -45,8 +45,8 @@ from vd.asynchronous import (
     register_async_backend,
 )
 from vd.backends._helpers import (
-    apply_client_filter,
-    overfetch_limit,
+    filtered_search,
+    filtered_search_async,
     score_from_distance,
 )
 from vd.base import (
@@ -115,8 +115,8 @@ def _sql_str(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
-def _hits_to_results(hits: list[dict], metric: str, filter, limit: int) -> list:
-    """Dense hits (rows with ``_distance``) as filtered vd search results."""
+def _hits_to_results(hits: list[dict], metric: str) -> list:
+    """Dense hits (rows with ``_distance``) as vd search results."""
     results = []
     for hit in hits:
         doc = LanceDBCollection._to_document(hit)
@@ -128,7 +128,7 @@ def _hits_to_results(hits: list[dict], metric: str, filter, limit: int) -> list:
                 "metadata": doc.metadata,
             }
         )
-    return apply_client_filter(results, filter, limit=limit)
+    return results
 
 
 def _table_names(db) -> list[str]:
@@ -234,13 +234,17 @@ class LanceDBCollection(AbstractCollection):
         table = self._table
         if table is None:
             return []
-        hits = (
-            table.search(vector)
-            .metric(_METRIC.get(self.metric, "cosine"))
-            .limit(overfetch_limit(limit, filter))
-            .to_list()
-        )
-        return _hits_to_results(hits, self.metric, filter, limit)
+
+        def candidates(fetch):
+            hits = (
+                table.search(vector)
+                .metric(_METRIC.get(self.metric, "cosine"))
+                .limit(fetch)
+                .to_list()
+            )
+            return _hits_to_results(hits, self.metric)
+
+        return filtered_search(candidates, filter, limit=limit)
 
     # ----- native hybrid: LanceDB FTS (BM25) + dense, fused with RRF ------ #
 
@@ -309,41 +313,41 @@ class LanceDBCollection(AbstractCollection):
         filtered client-side, as in :meth:`_query`.
         """
         del kwargs
-        for attempt in range(2):
-            table = self._table
-            if table is None:
-                return []
-            self._ensure_fts_index(table)
-            table = self._table  # reopen: a handle from before the index misses it
-            if table is None:  # dropped in the meantime
-                return []
-            try:
-                hits = (
-                    table.search(text, query_type="fts")
-                    .limit(overfetch_limit(limit, filter))
-                    .to_list()
+
+        def candidates(fetch):
+            for attempt in range(2):
+                table = self._table
+                if table is None:
+                    return []
+                self._ensure_fts_index(table)
+                table = self._table  # reopen: a handle from before the index misses it
+                if table is None:  # dropped in the meantime
+                    return []
+                try:
+                    hits = table.search(text, query_type="fts").limit(fetch).to_list()
+                    break
+                except (ValueError, RuntimeError) as error:
+                    # The table was dropped and recreated since the index was
+                    # cached: forget it and build the index again, once. Decided by
+                    # the index being gone, not by the error's text (which differs
+                    # across lancedb releases, as does ValueError vs RuntimeError).
+                    if attempt or self._has_fts_index(table):
+                        raise
+                    _FTS_READY.discard(self._fts_key())
+            results = []
+            for hit in hits:
+                doc = self._to_document(hit)
+                results.append(
+                    {
+                        "id": doc.id,
+                        "text": doc.text,
+                        "score": float(hit.get("_score", 0.0)),
+                        "metadata": doc.metadata,
+                    }
                 )
-                break
-            except (ValueError, RuntimeError) as error:
-                # The table was dropped and recreated since the index was
-                # cached: forget it and build the index again, once. Decided by
-                # the index being gone, not by the error's text (which differs
-                # across lancedb releases, as does ValueError vs RuntimeError).
-                if attempt or self._has_fts_index(table):
-                    raise
-                _FTS_READY.discard(self._fts_key())
-        results = []
-        for hit in hits:
-            doc = self._to_document(hit)
-            results.append(
-                {
-                    "id": doc.id,
-                    "text": doc.text,
-                    "score": float(hit.get("_score", 0.0)),
-                    "metadata": doc.metadata,
-                }
-            )
-        return apply_client_filter(results, filter, limit=limit)
+            return results
+
+        return filtered_search(candidates, filter, limit=limit)
 
     def hybrid_search(
         self,
@@ -571,13 +575,17 @@ class NativeAsyncLanceDBCollection(AsyncAbstractCollection):
         table = await self._table()
         if table is None:
             return []
-        hits = await (
-            table.vector_search(list(vector))
-            .distance_type(_METRIC.get(self.metric, "cosine"))
-            .limit(overfetch_limit(limit, filter))
-            .to_list()
-        )
-        return _hits_to_results(hits, self.metric, filter, limit)
+
+        async def candidates(fetch):
+            hits = await (
+                table.vector_search(list(vector))
+                .distance_type(_METRIC.get(self.metric, "cosine"))
+                .limit(fetch)
+                .to_list()
+            )
+            return _hits_to_results(hits, self.metric)
+
+        return await filtered_search_async(candidates, filter, limit=limit)
 
     # ----- native hybrid: LanceDB FTS (BM25) + dense, fused with RRF ------ #
 
@@ -631,37 +639,41 @@ class NativeAsyncLanceDBCollection(AsyncAbstractCollection):
         The async twin of :meth:`LanceDBCollection._lexical_query`: same index, same
         scores, metadata filtered client-side.
         """
-        for attempt in range(2):
-            table = await self._table()
-            if table is None:
-                return []
-            await self._ensure_fts_index(table)
-            table = (
-                await self._table()
-            )  # reopen: a handle from before the index misses it
-            if table is None:
-                return []
-            try:
-                query = await table.search(text, query_type="fts")
-                hits = await query.limit(overfetch_limit(limit, filter)).to_list()
-                break
-            except (ValueError, RuntimeError) as error:
-                # dropped and recreated since the index was cached: rebuild, once
-                if attempt or await self._has_fts_index(table):
-                    raise
-                _FTS_READY.discard(self._fts_key())
-        results = []
-        for hit in hits:
-            doc = LanceDBCollection._to_document(hit)
-            results.append(
-                {
-                    "id": doc.id,
-                    "text": doc.text,
-                    "score": float(hit.get("_score", 0.0)),
-                    "metadata": doc.metadata,
-                }
-            )
-        return apply_client_filter(results, filter, limit=limit)
+
+        async def candidates(fetch):
+            for attempt in range(2):
+                table = await self._table()
+                if table is None:
+                    return []
+                await self._ensure_fts_index(table)
+                table = (
+                    await self._table()
+                )  # reopen: a handle from before the index misses it
+                if table is None:
+                    return []
+                try:
+                    query = await table.search(text, query_type="fts")
+                    hits = await query.limit(fetch).to_list()
+                    break
+                except (ValueError, RuntimeError) as error:
+                    # dropped and recreated since the index was cached: rebuild, once
+                    if attempt or await self._has_fts_index(table):
+                        raise
+                    _FTS_READY.discard(self._fts_key())
+            results = []
+            for hit in hits:
+                doc = LanceDBCollection._to_document(hit)
+                results.append(
+                    {
+                        "id": doc.id,
+                        "text": doc.text,
+                        "score": float(hit.get("_score", 0.0)),
+                        "metadata": doc.metadata,
+                    }
+                )
+            return results
+
+        return await filtered_search_async(candidates, filter, limit=limit)
 
     async def hybrid_search(
         self,

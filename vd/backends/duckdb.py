@@ -26,8 +26,7 @@ except ImportError as e:  # pragma: no cover
     ) from e
 
 from vd.backends._helpers import (
-    apply_client_filter,
-    overfetch_limit,
+    filtered_search,
     score_from_distance,
 )
 from vd.base import (
@@ -177,22 +176,26 @@ class DuckDBCollection(AbstractCollection):
             return []
         fn = _DISTANCE_FN.get(self.metric, "array_cosine_distance")
         dim = len(vector)
-        rows = self._conn.execute(
-            f"SELECT doc_id, text, metadata, "
-            f"{fn}(embedding, ?::FLOAT[{dim}]) AS dist "
-            f"FROM {self._tbl} ORDER BY dist LIMIT ?",
-            [vector, overfetch_limit(limit, filter)],
-        ).fetchall()
-        results = [
-            {
-                "id": doc_id,
-                "text": text or "",
-                "score": score_from_distance(dist, self.metric),
-                "metadata": json.loads(metadata or "{}"),
-            }
-            for doc_id, text, metadata, dist in rows
-        ]
-        return apply_client_filter(results, filter, limit=limit)
+
+        def candidates(fetch):
+            rows = self._conn.execute(
+                f"SELECT doc_id, text, metadata, "
+                f"{fn}(embedding, ?::FLOAT[{dim}]) AS dist "
+                f"FROM {self._tbl} ORDER BY dist LIMIT ?",
+                [vector, fetch],
+            ).fetchall()
+            results = [
+                {
+                    "id": doc_id,
+                    "text": text or "",
+                    "score": score_from_distance(dist, self.metric),
+                    "metadata": json.loads(metadata or "{}"),
+                }
+                for doc_id, text, metadata, dist in rows
+            ]
+            return results
+
+        return filtered_search(candidates, filter, limit=limit)
 
 
 @register_backend("duckdb")

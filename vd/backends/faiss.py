@@ -32,8 +32,7 @@ except ImportError as e:  # pragma: no cover
     ) from e
 
 from vd.backends._helpers import (
-    apply_client_filter,
-    overfetch_limit,
+    filtered_search,
     score_from_distance,
 )
 from vd.base import (
@@ -145,39 +144,43 @@ class FaissCollection(AbstractCollection):
     ) -> Iterable[SearchResult]:
         if self._index is None or self._index.ntotal == 0:
             return []
-        fetch = min(overfetch_limit(limit, filter), self._index.ntotal)
-        scores, int_ids = self._index.search(self._prepare(vector), fetch)
-        results: list[SearchResult] = []
-        for score, int_id in zip(scores[0], int_ids[0]):
-            if int_id == -1:
-                continue
-            doc_id = self._int_to_id.get(int(int_id))
-            if doc_id is None:
-                continue
-            doc = self._docs[doc_id]
-            # FAISS conventions vs. vd's canonical score (vd.base "Score
-            # semantics"):
-            #   - IndexFlatIP (cosine/dot): returns inner product directly,
-            #     higher-is-better. For cosine, vectors are L2-normalized at
-            #     write time, so the inner product IS cosine similarity in
-            #     [-1, 1] — matches vd's cosine score. For dot, the raw
-            #     inner product matches vd's dot score (note: vd's dot
-            #     convention is the raw inner product, NOT the negated form
-            #     `score_from_distance("dot")` un-negates from).
-            #   - IndexFlatL2: returns *squared* L2 distance, lower-is-better.
-            #     Funnel through score_from_distance to canonicalize to
-            #     1/(1+d) ∈ (0, 1] like every other distance-returning adapter.
-            raw = float(score)
-            value = score_from_distance(raw, "l2") if self.metric == "l2" else raw
-            results.append(
-                {
-                    "id": doc_id,
-                    "text": doc.text,
-                    "score": value,
-                    "metadata": dict(doc.metadata),
-                }
-            )
-        return apply_client_filter(results, filter, limit=limit)
+
+        def candidates(fetch):
+            fetch = min(fetch, self._index.ntotal)
+            scores, int_ids = self._index.search(self._prepare(vector), fetch)
+            results: list[SearchResult] = []
+            for score, int_id in zip(scores[0], int_ids[0]):
+                if int_id == -1:
+                    continue
+                doc_id = self._int_to_id.get(int(int_id))
+                if doc_id is None:
+                    continue
+                doc = self._docs[doc_id]
+                # FAISS conventions vs. vd's canonical score (vd.base "Score
+                # semantics"):
+                #   - IndexFlatIP (cosine/dot): returns inner product directly,
+                #     higher-is-better. For cosine, vectors are L2-normalized at
+                #     write time, so the inner product IS cosine similarity in
+                #     [-1, 1] — matches vd's cosine score. For dot, the raw
+                #     inner product matches vd's dot score (note: vd's dot
+                #     convention is the raw inner product, NOT the negated form
+                #     `score_from_distance("dot")` un-negates from).
+                #   - IndexFlatL2: returns *squared* L2 distance, lower-is-better.
+                #     Funnel through score_from_distance to canonicalize to
+                #     1/(1+d) ∈ (0, 1] like every other distance-returning adapter.
+                raw = float(score)
+                value = score_from_distance(raw, "l2") if self.metric == "l2" else raw
+                results.append(
+                    {
+                        "id": doc_id,
+                        "text": doc.text,
+                        "score": value,
+                        "metadata": dict(doc.metadata),
+                    }
+                )
+            return results
+
+        return filtered_search(candidates, filter, limit=limit, most=self._index.ntotal)
 
     # ----- persistence ---------------------------------------------------- #
 

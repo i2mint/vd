@@ -43,7 +43,7 @@ except ImportError as e:  # pragma: no cover
         "Install with: pip install elasticsearch"
     ) from e
 
-from vd.backends._helpers import apply_client_filter, overfetch_limit
+from vd.backends._helpers import filtered_search, filtered_search_async
 from vd.base import (
     AbstractClient,
     AbstractCollection,
@@ -74,6 +74,15 @@ _META_METRIC_KEY = "vd_metric"
 
 #: Minimum num_candidates for kNN search — ES requires a sensible floor.
 _MIN_NUM_CANDIDATES = 100
+
+#: Most hits (``index.max_result_window``) and kNN candidates of one ES query.
+_MAX_RESULTS = 10_000
+
+
+def _num_candidates(k: int) -> int:
+    """How many candidates ES examines per shard to return ``k`` neighbours."""
+    return max(k, min(max(k * 2, _MIN_NUM_CANDIDATES), _MAX_RESULTS))
+
 
 #: Page size used when scrolling all document ids from an index.
 _KEYS_PAGE_SIZE = 1_000
@@ -397,10 +406,10 @@ class ElasticsearchCollection(AbstractCollection):
         Run kNN vector search and apply client-side metadata filtering.
 
         ``num_candidates`` is set to ``max(2 * k, _MIN_NUM_CANDIDATES)`` as
-        recommended by the ES docs to balance recall against latency. When a
-        ``filter`` is present, ``k`` is over-fetched by
-        :func:`~vd.backends._helpers.overfetch_limit` and then trimmed
-        client-side by :func:`~vd.backends._helpers.apply_client_filter`.
+        recommended by the ES docs to balance recall against latency. A
+        ``filter`` is applied client-side by
+        :func:`~vd.backends._helpers.filtered_search`, which grows ``k`` until
+        the page is full.
 
         Parameters
         ----------
@@ -416,23 +425,22 @@ class ElasticsearchCollection(AbstractCollection):
         if not _index_exists(self._es, self.name):
             return []
 
-        k = overfetch_limit(limit, filter)
-        num_candidates = max(k * 2, _MIN_NUM_CANDIDATES)
+        def candidates(k):
+            response = self._es.search(
+                index=self.name,
+                knn={
+                    "field": "embedding",
+                    "query_vector": vector,
+                    "k": k,
+                    "num_candidates": _num_candidates(k),
+                },
+                **{"size": k, **kwargs},  # by default only ten hits come back
+            )
 
-        response = self._es.search(
-            index=self.name,
-            knn={
-                "field": "embedding",
-                "query_vector": vector,
-                "k": k,
-                "num_candidates": num_candidates,
-            },
-            **kwargs,
-        )
+            hits = response["hits"]["hits"]
+            return [_hit_to_result(h) for h in hits]
 
-        hits = response["hits"]["hits"]
-        raw_results = [_hit_to_result(h) for h in hits]
-        return apply_client_filter(raw_results, filter, limit=limit)
+        return filtered_search(candidates, filter, limit=limit, most=_MAX_RESULTS)
 
     # ----- native hybrid via ES BM25 + dense, fused client-side ----------- #
 
@@ -453,15 +461,17 @@ class ElasticsearchCollection(AbstractCollection):
         del kwargs
         if not _index_exists(self._es, self.name):
             return []
-        k = overfetch_limit(limit, filter)
-        response = self._es.search(
-            index=self.name,
-            query={"match": {"text": text}},
-            size=k,
-        )
-        hits = response["hits"]["hits"]
-        raw_results = [_hit_to_result(h) for h in hits]
-        return list(apply_client_filter(raw_results, filter, limit=limit))
+
+        def candidates(k):
+            response = self._es.search(
+                index=self.name,
+                query={"match": {"text": text}},
+                size=k,
+            )
+            hits = response["hits"]["hits"]
+            return [_hit_to_result(h) for h in hits]
+
+        return filtered_search(candidates, filter, limit=limit, most=_MAX_RESULTS)
 
     def hybrid_search(
         self,
@@ -807,19 +817,23 @@ class NativeAsyncElasticsearchCollection(AsyncAbstractCollection):
     ) -> list[SearchResult]:
         if not await self._exists():
             return []
-        k = overfetch_limit(limit, filter)
-        response = await self._es.search(
-            index=self.name,
-            knn={
-                "field": "embedding",
-                "query_vector": vector,
-                "k": k,
-                "num_candidates": max(k * 2, _MIN_NUM_CANDIDATES),
-            },
-            **kwargs,
+
+        async def candidates(k):
+            response = await self._es.search(
+                index=self.name,
+                knn={
+                    "field": "embedding",
+                    "query_vector": vector,
+                    "k": k,
+                    "num_candidates": _num_candidates(k),
+                },
+                **{"size": k, **kwargs},  # by default only ten hits come back
+            )
+            return [_hit_to_result(h) for h in response["hits"]["hits"]]
+
+        return await filtered_search_async(
+            candidates, filter, limit=limit, most=_MAX_RESULTS
         )
-        results = [_hit_to_result(h) for h in response["hits"]["hits"]]
-        return list(apply_client_filter(results, filter, limit=limit))
 
 
 class NativeAsyncElasticsearchClient(AsyncAbstractClient):

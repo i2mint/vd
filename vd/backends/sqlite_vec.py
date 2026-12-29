@@ -29,8 +29,7 @@ except ImportError as e:  # pragma: no cover
     ) from e
 
 from vd.backends._helpers import (
-    apply_client_filter,
-    overfetch_limit,
+    filtered_search,
     score_from_distance,
 )
 from vd.base import (
@@ -55,6 +54,19 @@ def _open(path: str) -> sqlite3.Connection:
         "(name TEXT PRIMARY KEY, dimension INTEGER, metric TEXT)"
     )
     return conn
+
+
+#: Largest ``k`` that sqlite-vec accepts in a nearest-neighbour query.
+_MAX_K = 4096
+
+#: sqlite-vec ranks by L2, L1 or cosine distance only. This ranks by inner product, from
+#: ``2 * q.x = |q|**2 + |x|**2 - |q - x|**2``, over all vectors (as its own queries do).
+#: Parameters: the query, the origin, the query, the origin, and how many.
+_NEAREST_BY_DOT = """
+SELECT rowid, (pow(vec_distance_L2(embedding, ?), 2) - pow(vec_distance_L2(embedding, ?), 2)
+               - pow(vec_distance_L2(?, ?), 2)) / 2 AS distance
+FROM {} ORDER BY distance LIMIT ?
+"""
 
 
 class SqliteVecCollection(AbstractCollection):
@@ -135,6 +147,8 @@ class SqliteVecCollection(AbstractCollection):
         self._conn.commit()
 
     def _read(self, key: str) -> Document:
+        if not self._tables_exist():
+            raise KeyError(key)  # empty collection — tables not created yet
         row = self._conn.execute(
             f"SELECT rowid, text, metadata FROM {self._docs_tbl} WHERE doc_id=?",
             (key,),
@@ -155,6 +169,8 @@ class SqliteVecCollection(AbstractCollection):
         )
 
     def _drop(self, key: str) -> None:
+        if not self._tables_exist():
+            raise KeyError(key)  # empty collection — tables not created yet
         row = self._conn.execute(
             f"SELECT rowid FROM {self._docs_tbl} WHERE doc_id=?", (key,)
         ).fetchone()
@@ -187,35 +203,45 @@ class SqliteVecCollection(AbstractCollection):
     ) -> Iterable[SearchResult]:
         if not self._tables_exist():
             return []  # empty collection — tables not created yet
-        fetch = overfetch_limit(limit, filter)
-        # The vec0 KNN constraint (``k = ?``) must sit directly on the virtual
-        # table; a bare ``LIMIT`` on a JOIN is not pushed down and sqlite-vec
-        # rejects the query. Do the KNN in a subquery, then join for payloads.
-        rows = self._conn.execute(
-            f"SELECT d.doc_id, d.text, d.metadata, knn.distance "
-            f"FROM (SELECT rowid, distance FROM {self._vec_tbl} "
-            f"      WHERE embedding MATCH ? AND k = ?) knn "
-            f"JOIN {self._docs_tbl} d ON d.rowid = knn.rowid "
-            f"ORDER BY knn.distance",
-            (sqlite_vec.serialize_float32(vector), fetch),
-        ).fetchall()
-        results = [
-            {
-                "id": doc_id,
-                "text": text or "",
-                # sqlite-vec yields a NULL distance for a degenerate (zero-norm)
-                # vector under cosine; treat that as 0.0 similarity, matching
-                # the memory backend's zero-vector semantics.
-                "score": (
-                    score_from_distance(distance, self.metric)
-                    if distance is not None
-                    else 0.0
-                ),
-                "metadata": json.loads(metadata or "{}"),
-            }
-            for doc_id, text, metadata, distance in rows
-        ]
-        return apply_client_filter(results, filter, limit=limit)
+
+        def candidates(fetch):
+            # The vec0 KNN constraint (``k = ?``) must sit directly on the virtual
+            # table; a bare ``LIMIT`` on a JOIN is not pushed down and sqlite-vec
+            # rejects the query. Do the KNN in a subquery, then join for payloads.
+            query = sqlite_vec.serialize_float32(vector)
+            nearest = f"SELECT rowid, distance FROM {self._vec_tbl} WHERE embedding MATCH ? AND k = ?"
+            parameters = (query, fetch)
+            if self.metric == "dot":
+                nearest = _NEAREST_BY_DOT.format(self._vec_tbl)
+                origin = sqlite_vec.serialize_float32([0.0] * len(vector))
+                parameters = (query, origin, query, origin, fetch)
+            rows = self._conn.execute(
+                f"SELECT d.doc_id, d.text, d.metadata, knn.distance "
+                f"FROM ({nearest}) knn "
+                f"JOIN {self._docs_tbl} d ON d.rowid = knn.rowid "
+                f"ORDER BY knn.distance",
+                parameters,
+            ).fetchall()
+            results = [
+                {
+                    "id": doc_id,
+                    "text": text or "",
+                    # sqlite-vec yields a NULL distance for a degenerate (zero-norm)
+                    # vector under cosine; treat that as 0.0 similarity, matching
+                    # the memory backend's zero-vector semantics.
+                    "score": (
+                        score_from_distance(distance, self.metric)
+                        if distance is not None
+                        else 0.0
+                    ),
+                    "metadata": json.loads(metadata or "{}"),
+                }
+                for doc_id, text, metadata, distance in rows
+            ]
+            return results
+
+        most = None if self.metric == "dot" else _MAX_K
+        return filtered_search(candidates, filter, limit=limit, most=most)
 
 
 @register_backend("sqlite_vec")
