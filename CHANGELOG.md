@@ -6,6 +6,10 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/);
 each section corresponds to a git version tag (which is also the release
 published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
+## [0.2.44] - 2026-12-29
+
+- Time windows filter on a number in UTC, so they work on Qdrant, Chroma and Pinecone ([#82](https://github.com/i2mint/vd/pull/82))
+
 ## [0.2.43] - 2026-12-29
 
 - A filtered search reads on until its page is full; sqlite-vec ranks dot collections by inner product ([#81](https://github.com/i2mint/vd/pull/81))
