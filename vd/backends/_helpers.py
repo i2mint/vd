@@ -101,10 +101,14 @@ def apply_client_filter(
     For backends that cannot filter natively (FAISS) or whose native filtering
     does not cover the full ``vd`` filter language: over-fetch, then filter
     here against the canonical evaluator so semantics match every other backend.
+    ``filter`` can also be a function of the metadata.
     """
     out: list[SearchResult] = []
     for result in results:
-        if filter and not matches_filter(result.get("metadata") or {}, filter):
+        metadata = result.get("metadata") or {}
+        if filter and not (
+            filter(metadata) if callable(filter) else matches_filter(metadata, filter)
+        ):
             continue
         out.append(result)
         if len(out) >= limit:

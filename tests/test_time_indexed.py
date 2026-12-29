@@ -301,7 +301,9 @@ DAY = {"start": "2025-03-13", "end": "2025-03-14"}
 
 
 def _doc(key, ts, **metadata):
-    return Document(id=key, text=key, vector=[1.0, 0.0], metadata={"ts": ts, **metadata})
+    return Document(
+        id=key, text=key, vector=[1.0, 0.0], metadata={"ts": ts, **metadata}
+    )
 
 
 def _ids(hits):
@@ -359,3 +361,49 @@ def test_the_field_of_the_number_can_be_named():
     tic["a"] = _doc("a", "2025-03-13T09:00:00", ts_epoch="mine")
     assert base["a"].metadata["ts_epoch"] == "mine"
     assert base["a"].metadata["seconds"] == 1741856400.0
+
+
+def test_documents_written_behind_the_wrapper_are_found(client):
+    base = client.create_collection("direct", dimension=2)
+    news = TimeIndexedCollection(base)
+    news["a"] = _doc("a", "2025-03-13T09:00:00")
+    base["b"] = _doc("b", "2025-03-14T00:30:00+01:00")  # 23:30 UTC, the day before
+    base["c"] = _doc("c", "2025-03-14T09:00:00")
+    assert _ids(news.search_window([1.0, 0.0], **DAY)) == ["a", "b"]
+    news.reindex(write=True)
+    assert base["b"].metadata["ts"] == "2025-03-14T00:30:00+01:00"
+    assert _ids(news.search_window([1.0, 0.0], **DAY)) == ["a", "b"]
+    del base["b"]
+    assert _ids(news.search_window([1.0, 0.0], **DAY)) == ["a"]
+
+
+def test_a_custom_parser_reads_its_own_format_and_what_was_stored():
+    def day_first(ts):
+        return datetime.strptime(ts, "%d/%m/%Y")
+
+    base = connect("memory").create_collection("days")
+    base["old"] = _doc("old", "13/03/2025")
+    tic = TimeIndexedCollection(base, ts_parser=day_first)
+    tic["new"] = _doc("new", "13/03/2025")
+    tic.reindex(write=True)
+    assert base["old"].metadata["ts"] == "13/03/2025"
+    again = TimeIndexedCollection(base, ts_parser=day_first)
+    assert {d.id for d in again.query_window(**DAY)} == {"old", "new"}
+    assert _ids(again.search_window([1.0, 0.0], **DAY)) == ["new", "old"]
+
+
+def test_the_last_hours_of_the_calendar_are_a_time(tic):
+    tic["end"] = ("x", {"ts": "9999-12-31T23:59:59-05:00"})
+    assert [d.id for d in tic.query_window("9999-12-31")] == ["end"]
+
+
+@pytest.mark.parametrize("n", [1, 40])
+def test_a_rare_time_is_found_far_down_the_ranking(n):
+    base = connect("memory").create_collection("many")
+    for i in range(500):
+        day = "13" if i >= 500 - n else "20"
+        vector = [1.0, i / 500]
+        base[f"d{i}"] = Document(f"d{i}", "x", vector, {"ts": f"2025-03-{day}"})
+    news = TimeIndexedCollection(base)
+    hits = [h["id"] for h in news.search_window([1.0, 0.0], limit=5, **DAY)]
+    assert hits == [f"d{i}" for i in range(500 - n, min(500, 505 - n))]
