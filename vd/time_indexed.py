@@ -67,13 +67,17 @@ def to_datetime(ts: TimestampLike) -> datetime:
     >>> to_datetime('2025-03-13T10:00:00+01:00').isoformat()
     '2025-03-13T09:00:00+00:00'
     """
+    ts = _aware(ts)
+    try:
+        return ts.astimezone(timezone.utc)
+    except OverflowError:  # in the first or last hours that a datetime can hold
+        return ts
+
+
+def _aware(ts: TimestampLike) -> datetime:
+    """``ts`` as a tz-aware ``datetime``, in the offset it is written with."""
     if isinstance(ts, datetime):
-        if ts.tzinfo is None:
-            return ts.replace(tzinfo=timezone.utc)
-        try:
-            return ts.astimezone(timezone.utc)
-        except OverflowError:  # in the first or last hours that a datetime can hold
-            return ts
+        return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
     if isinstance(ts, (int, float)):
         return datetime.fromtimestamp(float(ts), tz=timezone.utc)
     if isinstance(ts, str):
@@ -86,7 +90,7 @@ def to_datetime(ts: TimestampLike) -> datetime:
         except ValueError:
             # date-only fallback
             dt = datetime.strptime(s, "%Y-%m-%d")
-        return to_datetime(dt)
+        return _aware(dt)
     raise TypeError(f"Cannot coerce {ts!r} ({type(ts).__name__}) to datetime")
 
 
@@ -501,7 +505,11 @@ class TimeIndexedCollection(MutableMapping):
         number = {
             op: to_datetime(t).timestamp() for op, t in ops.items() if t is not None
         }
-        text = {op: to_iso(t) for op, t in ops.items() if t is not None}
+        # as the wrapper writes it, and as a direct change in the caller's offset would
+        texts = [
+            {op: iso(t) for op, t in ops.items() if t is not None}
+            for iso in (to_iso, lambda t: _aware(t).isoformat())
+        ]
 
         def in_window(metadata: dict) -> bool:
             ts = self._stored_time(metadata)
@@ -516,7 +524,10 @@ class TimeIndexedCollection(MutableMapping):
             return _search_on(nearest, in_window if number else None, limit=limit)
 
         by_number: Filter = {self._epoch_field: number}
-        by_either: Filter = {"$or": [by_number, {self._ts_field: text}]}
+        by_text = [{self._ts_field: text} for text in texts]
+        if by_text[0] == by_text[1]:
+            del by_text[1]
+        by_either: Filter = {"$or": [by_number, *by_text]}
         if not number or self._without_epoch or len(self._coll) != len(self._ids):
             found = hits({})
         elif self._text_is_refused:
@@ -524,9 +535,9 @@ class TimeIndexedCollection(MutableMapping):
         else:
             try:
                 found = hits(by_either)
-            except Exception:  # several databases compare numbers only
+            except Exception as error:  # several databases compare numbers only
                 found = hits(by_number)
-                self._text_is_refused = True
+                self._text_is_refused = isinstance(error, (ValueError, TypeError))
         yield from found
 
 

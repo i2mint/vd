@@ -470,3 +470,22 @@ def test_a_parser_that_misreads_iso_does_not_change_a_stored_time():
     assert _ids(
         again.search_window([1.0, 0.0], start="2025-03-04", end="2025-03-05")
     ) == ["a"]
+
+
+def test_a_direct_change_in_the_offset_of_the_window_is_found(monkeypatch):
+    base = connect("memory").create_collection("offset")
+    news = TimeIndexedCollection(base)
+    news["a"] = _doc("a", "2025-03-01")
+    base["a"] = _doc("a", "2025-03-06T03:00:00-05:00")
+    window = {"start": "2025-03-06T02:00:00-05:00", "end": "2025-03-06T04:00:00-05:00"}
+    search, calls = base.search, []
+
+    def fails_once(*args, **kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            raise ConnectionError
+        return search(*args, **kwargs)
+
+    monkeypatch.setattr(base, "search", fails_once)
+    assert _ids(news.search_window([1.0, 0.0], **window)) == []  # by the number only
+    assert _ids(news.search_window([1.0, 0.0], **window)) == ["a"]
