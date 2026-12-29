@@ -285,3 +285,77 @@ def test_custom_ts_field():
     tic = TimeIndexedCollection(base, ts_field="event_time")
     tic["a"] = Document(id="a", text="x", metadata={"event_time": "2025-03-13"})
     assert [d.id for d in tic.query_window()] == ["a"]
+
+
+# ---------------------------------------------------------------------------
+# Windows on every backend, and in every time zone
+# ---------------------------------------------------------------------------
+
+STAMPS = {
+    "early": "2025-03-13T09:00:00Z",
+    "paris": "2025-03-14T00:30:00+01:00",  # 23:30 UTC, the day before
+    "tokyo": datetime(2025, 3, 14, 8, 59, tzinfo=timezone(timedelta(hours=9))),
+    "later": "2025-03-14T08:00:00",
+}
+DAY = {"start": "2025-03-13", "end": "2025-03-14"}
+
+
+def _doc(key, ts, **metadata):
+    return Document(id=key, text=key, vector=[1.0, 0.0], metadata={"ts": ts, **metadata})
+
+
+def _ids(hits):
+    return sorted(hit["id"] for hit in hits)
+
+
+def test_search_window_on_every_backend(client):
+    news = TimeIndexedCollection(client.create_collection("news", dimension=2))
+    for key, ts in STAMPS.items():
+        news[key] = _doc(key, ts, kind="a" if key == "tokyo" else "b")
+    assert _ids(news.search_window([1.0, 0.0], **DAY)) == ["early", "paris", "tokyo"]
+    assert _ids(news.search_window([1.0, 0.0], start=DAY["end"])) == ["later"]
+    hits = news.search_window([1.0, 0.0], filt={"kind": "a"}, **DAY)
+    assert _ids(hits) == ["tokyo"]
+    assert _ids(news.search_window([1.0, 0.0])) == sorted(STAMPS)
+
+
+def test_a_stored_time_is_utc_text_and_a_number(tic):
+    tic["p"] = ("x", {"ts": "2025-03-13T10:00:00+01:00"})
+    assert tic["p"].metadata == {
+        "ts": "2025-03-13T09:00:00+00:00",
+        "ts_epoch": 1741856400.0,
+    }
+
+
+def _old_collection(name="old"):
+    """What the wrapper stored before it stored numbers."""
+    base = connect("memory").create_collection(name)
+    base["a"] = _doc("a", "2025-03-13T09:00:00+00:00")
+    base["b"] = _doc("b", "2025-03-14T09:00:00+00:00")
+    return base
+
+
+def test_documents_stored_without_the_number_are_still_found():
+    tic = TimeIndexedCollection(_old_collection())
+    assert _ids(tic.search_window([1.0, 0.0], **DAY)) == ["a"]
+    tic["c"] = _doc("c", "2025-03-13T10:00:00")  # old and new documents together
+    assert _ids(tic.search_window([1.0, 0.0], **DAY)) == ["a", "c"]
+
+
+def test_reindex_writes_the_number_when_asked():
+    base = _old_collection()
+    tic = TimeIndexedCollection(base)
+    tic.reindex()
+    assert "ts_epoch" not in base["a"].metadata
+    tic.reindex(write=True)
+    assert base["a"].metadata["ts_epoch"] == 1741856400.0
+    assert list(base["a"].vector) == [1.0, 0.0]
+    assert _ids(tic.search_window([1.0, 0.0], **DAY)) == ["a"]
+
+
+def test_the_field_of_the_number_can_be_named():
+    base = connect("memory").create_collection("named")
+    tic = TimeIndexedCollection(base, epoch_field="seconds")
+    tic["a"] = _doc("a", "2025-03-13T09:00:00", ts_epoch="mine")
+    assert base["a"].metadata["ts_epoch"] == "mine"
+    assert base["a"].metadata["seconds"] == 1741856400.0

@@ -6,10 +6,10 @@ index, enabling efficient retrieval by time window, fixed-window aggregation
 (daily/hourly buckets), and time-bounded semantic search.
 
 The wrapper is backend-agnostic: it works with any object that satisfies the
-vd ``Collection`` protocol (``MutableMapping`` + ``search``). Timestamps are
-stored as ISO-8601 strings in document metadata, so backend-side metadata
-filtering keeps working (e.g. ChromaDB's ``$gte`` filter on a string field
-sorts correctly because ISO-8601 is lexicographically ordered).
+vd ``Collection`` protocol (``MutableMapping`` + ``search``). A timestamp is
+stored in the document's metadata twice: as an ISO-8601 string in UTC, to read,
+and as a number (seconds since 1970, under ``"<ts_field>_epoch"``), to filter on:
+several databases (Qdrant, Chroma, Pinecone) compare numbers only.
 
 Examples
 --------
@@ -59,9 +59,13 @@ def to_datetime(ts: TimestampLike) -> datetime:
     '2025-03-13T00:00:00+00:00'
     >>> to_datetime(1741856400).isoformat()
     '2025-03-13T09:00:00+00:00'
+    >>> to_datetime('2025-03-13T10:00:00+01:00').isoformat()
+    '2025-03-13T09:00:00+00:00'
     """
     if isinstance(ts, datetime):
-        return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+        if ts.tzinfo is None:
+            return ts.replace(tzinfo=timezone.utc)
+        return ts.astimezone(timezone.utc)
     if isinstance(ts, (int, float)):
         return datetime.fromtimestamp(float(ts), tz=timezone.utc)
     if isinstance(ts, str):
@@ -74,7 +78,7 @@ def to_datetime(ts: TimestampLike) -> datetime:
         except ValueError:
             # date-only fallback
             dt = datetime.strptime(s, "%Y-%m-%d")
-        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        return to_datetime(dt)
     raise TypeError(f"Cannot coerce {ts!r} ({type(ts).__name__}) to datetime")
 
 
@@ -189,7 +193,8 @@ class TimeIndexedCollection(MutableMapping):
     Maintains a sorted ``(ts_epoch, id)`` index alongside the underlying
     collection. Each stored document MUST carry a timestamp in its metadata
     under ``ts_field`` (default ``"ts"``). The stored value is normalized to
-    an ISO-8601 string so backend-side filtering remains usable.
+    an ISO-8601 string in UTC, and stored as a number too, under
+    ``epoch_field``: that is what :meth:`search_window` filters on.
 
     Parameters
     ----------
@@ -199,13 +204,21 @@ class TimeIndexedCollection(MutableMapping):
         Metadata key holding the timestamp.
     ts_parser
         Optional custom parser ``Any -> datetime``. Defaults to
-        :func:`to_datetime`.
+        :func:`to_datetime`. A naive datetime counts as UTC.
+    epoch_field
+        Metadata key for the time as a number (seconds since 1970). Defaults to
+        ``"<ts_field>_epoch"``.
 
     Notes
     -----
     The index is rebuilt on construction from whatever the underlying
     collection already contains (so the wrapper is safe to re-wrap a persisted
     collection across process restarts).
+
+    Documents stored without ``epoch_field`` (by an earlier version, or directly in the
+    underlying collection) are found by :meth:`query_window`. While there are any,
+    :meth:`search_window` compares the ISO strings, which some databases refuse;
+    ``reindex(write=True)`` adds the number to them.
     """
 
     def __init__(
@@ -214,18 +227,29 @@ class TimeIndexedCollection(MutableMapping):
         *,
         ts_field: str = "ts",
         ts_parser: Callable[[Any], datetime] = to_datetime,
+        epoch_field: Optional[str] = None,
     ):
         self._coll = collection
         self._ts_field = ts_field
-        self._parse = ts_parser
+        self._epoch_field = epoch_field or f"{ts_field}_epoch"
+        self._ts_parser = ts_parser
+        self._without_epoch: set[str] = set()
         self._index: list[tuple[float, str]] = []
         self._ts_by_id: dict[str, float] = {}
         self._reindex_from_collection()
+
+    def _parse(self, ts: Any) -> datetime:
+        return to_datetime(self._ts_parser(ts))
+
+    def _time_metadata(self, ts: datetime) -> dict:
+        """The metadata that says ``ts``: once to read, once to filter on."""
+        return {self._ts_field: ts.isoformat(), self._epoch_field: ts.timestamp()}
 
     # --- index lifecycle ----------------------------------------------------
 
     def _reindex_from_collection(self) -> None:
         items: list[tuple[float, str]] = []
+        self._without_epoch = set()
         for doc_id in self._coll:
             doc = self._coll[doc_id]
             ts_raw = (
@@ -238,13 +262,22 @@ class TimeIndexedCollection(MutableMapping):
             except Exception:
                 continue
             items.append((ts_epoch, doc_id))
+            if doc.metadata.get(self._epoch_field) != ts_epoch:
+                self._without_epoch.add(doc_id)
         items.sort()
         self._index = items
         self._ts_by_id = {doc_id: ts for ts, doc_id in items}
 
-    def reindex(self) -> None:
-        """Force-rebuild the in-memory time index from the underlying collection."""
+    def reindex(self, *, write: bool = False) -> None:
+        """Force-rebuild the in-memory time index from the underlying collection.
+
+        With ``write=True``, also store the time as a number in the documents that lack
+        it (each is written again, with the vector it has).
+        """
         self._reindex_from_collection()
+        if write:
+            for doc_id in list(self._without_epoch):
+                self[doc_id] = self._coll[doc_id]
 
     def _index_insert(self, ts: float, doc_id: str) -> None:
         bisect.insort(self._index, (ts, doc_id))
@@ -289,14 +322,15 @@ class TimeIndexedCollection(MutableMapping):
         ts_dt = self._parse(ts_raw)
         # Canonicalize the metadata field to ISO so backend filters are stable.
         if isinstance(value, Document):
-            value.metadata = {**value.metadata, self._ts_field: ts_dt.isoformat()}
+            value.metadata = {**value.metadata, **self._time_metadata(ts_dt)}
         elif isinstance(value, tuple):
-            md = {**value[-1], self._ts_field: ts_dt.isoformat()}
+            md = {**value[-1], **self._time_metadata(ts_dt)}
             value = value[:-1] + (md,)
 
         self._index_remove(key)  # in case of update
         self._coll[key] = value
         self._index_insert(ts_dt.timestamp(), key)
+        self._without_epoch.discard(key)
 
     def __getitem__(self, key: str) -> Document:
         return self._coll[key]
@@ -304,6 +338,7 @@ class TimeIndexedCollection(MutableMapping):
     def __delitem__(self, key: str) -> None:
         self._index_remove(key)
         del self._coll[key]
+        self._without_epoch.discard(key)
 
     def __iter__(self) -> Iterator[str]:
         return iter(self._coll)
@@ -426,16 +461,20 @@ class TimeIndexedCollection(MutableMapping):
     ) -> Iterator[dict]:
         """Semantic search restricted to a time window.
 
-        Builds a metadata filter on ``ts_field`` and delegates to the
+        Builds a metadata filter on ``epoch_field`` and delegates to the
         underlying collection's ``search``. Falls back to a client-side
         post-filter for backends that don't honor the filter.
         """
-        ts_clauses: dict[str, dict] = {}
+        if self._without_epoch:
+            field, as_stored = self._ts_field, to_iso
+        else:
+            field, as_stored = self._epoch_field, lambda ts: to_datetime(ts).timestamp()
+        ts_clauses: dict[str, Any] = {}
         if start is not None:
-            ts_clauses["$gte"] = to_iso(start)
+            ts_clauses["$gte"] = as_stored(start)
         if end is not None:
-            ts_clauses["$lt"] = to_iso(end)
-        ts_filter: Filter = {self._ts_field: ts_clauses} if ts_clauses else {}
+            ts_clauses["$lt"] = as_stored(end)
+        ts_filter: Filter = {field: ts_clauses} if ts_clauses else {}
         if filt and ts_filter:
             combined: Filter = {"$and": [ts_filter, filt]}
         else:
