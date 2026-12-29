@@ -24,7 +24,7 @@ How this adapter maps onto Milvus:
   the actual Milvus collection is created lazily on the first write
   (``_ensure_collection``), mirroring the pattern in the Qdrant adapter.
 - Metadata filtering is deferred entirely to client-side post-processing
-  (``apply_client_filter``).  Translating the canonical ``vd`` MongoDB-style
+  (``filtered_search``).  Translating the canonical ``vd`` MongoDB-style
   filter AST to Milvus's boolean-expression language (e.g.
   ``'metadata["key"] == "val"'``) is fragile across JSON-path semantics and
   Milvus server versions.  Over-fetching then filtering in Python is the
@@ -58,8 +58,7 @@ except ImportError as e:  # pragma: no cover
     ) from e
 
 from vd.backends._helpers import (
-    apply_client_filter,
-    overfetch_limit,
+    filtered_search,
     score_from_distance,
 )
 from vd.base import (
@@ -97,6 +96,9 @@ _TEXT_MAX_LENGTH: int = 65535
 
 #: Default batch size for Milvus Lite queries that simulate full-collection scan.
 _KEYS_BATCH_SIZE: int = 1000
+
+#: Most hits that Milvus returns for one search.
+_MAX_LIMIT: int = 16_384
 
 
 # --------------------------------------------------------------------------- #
@@ -496,8 +498,8 @@ class MilvusCollection(AbstractCollection):
         """
         Raw nearest-neighbour search returning result dicts.
 
-        Metadata filtering is applied client-side after over-fetching
-        ``overfetch_limit(limit, filter)`` candidates from Milvus.
+        Metadata filtering is applied client-side, by
+        :func:`~vd.backends._helpers.filtered_search`.
 
         Parameters
         ----------
@@ -517,19 +519,21 @@ class MilvusCollection(AbstractCollection):
         """
         if not self._collection_exists():
             return []
-        fetch = overfetch_limit(limit, filter)
-        raw = self._client.search(
-            collection_name=self.name,
-            data=[vector],
-            anns_field="vector",  # explicit: a lexical collection has two vector fields
-            limit=fetch,
-            output_fields=["text", "metadata"],
-            **kwargs,
-        )
-        # raw is a list of one hit-list (one per query vector).
-        hits = raw[0] if raw else []
-        results: list[SearchResult] = [_hit_to_result(hit, self.metric) for hit in hits]
-        return apply_client_filter(results, filter, limit=limit)
+
+        def candidates(fetch):
+            raw = self._client.search(
+                collection_name=self.name,
+                data=[vector],
+                anns_field="vector",  # explicit: a lexical collection has two vector fields
+                limit=fetch,
+                output_fields=["text", "metadata"],
+                **kwargs,
+            )
+            # raw is a list of one hit-list (one per query vector).
+            hits = raw[0] if raw else []
+            return [_hit_to_result(hit, self.metric) for hit in hits]
+
+        return filtered_search(candidates, filter, limit=limit, most=_MAX_LIMIT)
 
     # ----- native hybrid: Milvus BM25 function + dense, fused with RRF ----- #
 
@@ -552,26 +556,30 @@ class MilvusCollection(AbstractCollection):
         del kwargs
         if not text.strip() or not self._collection_exists():
             return []
-        raw = self._client.search(
-            collection_name=self.name,
-            data=[text],
-            anns_field=_SPARSE_FIELD,
-            limit=overfetch_limit(limit, filter),
-            output_fields=["text", "metadata"],
-        )
-        hits = raw[0] if raw else []
-        results: list[SearchResult] = []
-        for hit in hits:
-            entity = hit.get("entity") or {}
-            results.append(
-                {
-                    "id": str(hit.get("id", "")),
-                    "text": entity.get("text") or "",
-                    "score": abs(float(hit.get("distance", 0.0))),
-                    "metadata": entity.get("metadata") or {},
-                }
+
+        def candidates(fetch):
+            raw = self._client.search(
+                collection_name=self.name,
+                data=[text],
+                anns_field=_SPARSE_FIELD,
+                limit=fetch,
+                output_fields=["text", "metadata"],
             )
-        return apply_client_filter(results, filter, limit=limit)
+            hits = raw[0] if raw else []
+            results: list[SearchResult] = []
+            for hit in hits:
+                entity = hit.get("entity") or {}
+                results.append(
+                    {
+                        "id": str(hit.get("id", "")),
+                        "text": entity.get("text") or "",
+                        "score": abs(float(hit.get("distance", 0.0))),
+                        "metadata": entity.get("metadata") or {},
+                    }
+                )
+            return results
+
+        return filtered_search(candidates, filter, limit=limit, most=_MAX_LIMIT)
 
     def hybrid_search(
         self,

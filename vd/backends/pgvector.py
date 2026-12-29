@@ -19,8 +19,8 @@ dedicated vector-DB (Qdrant, Milvus …) only if you measure a bottleneck above
 - All ``vd`` collection metadata is in ``_vd_collections(name, dimension,
   metric)`` — the same meta-table pattern used by the DuckDB and sqlite-vec
   adapters.
-- Metadata filtering is applied *client-side* via :func:`apply_client_filter`
-  (overfetch candidates, then post-filter). This gives the full ``vd`` filter
+- Metadata filtering is applied *client-side* via :func:`filtered_search`
+  (fetch candidates until enough of them match). This gives the full ``vd`` filter
   language without any SQL injection surface.
 - An HNSW index (``CREATE INDEX USING hnsw``) is created best-effort; creation
   failure is silently ignored so the adapter still works without it.
@@ -45,8 +45,7 @@ except ImportError as e:  # pragma: no cover
     ) from e
 
 from vd.backends._helpers import (
-    apply_client_filter,
-    overfetch_limit,
+    filtered_search,
     score_from_distance,
 )
 from vd.base import (
@@ -366,33 +365,42 @@ class PgvectorCollection(AbstractCollection):
         if not self._created:
             return []
         op = _DISTANCE_OP.get(self.metric, "<=>")
-        fetch = overfetch_limit(limit, filter)
-        # Cast the bound parameter to ``vector`` explicitly: psycopg sends a
-        # Python list as ``double precision[]``, and no ``<=>`` operator exists
-        # between ``vector`` and an array. (On INSERT the column type drives an
-        # implicit cast, but a bare operand has no such context.)
-        rows = self._conn.execute(
-            f"SELECT doc_id, text, metadata, "
-            f"embedding {op} %s::vector AS dist "
-            f"FROM {self._tbl} "
-            f"ORDER BY dist "
-            f"LIMIT %s",
-            [vector, fetch],
-        ).fetchall()
-        results = [
-            {
-                "id": doc_id,
-                "text": text or "",
-                "score": score_from_distance(dist, self.metric),
-                "metadata": (
-                    metadata
-                    if isinstance(metadata, dict)
-                    else json.loads(metadata or "{}")
-                ),
-            }
-            for doc_id, text, metadata, dist in rows
-        ]
-        return apply_client_filter(results, filter, limit=limit)
+
+        def candidates(fetch):
+            # Cast the bound parameter to ``vector`` explicitly: psycopg sends a
+            # Python list as ``double precision[]``, and no ``<=>`` operator exists
+            # between ``vector`` and an array. (On INSERT the column type drives an
+            # implicit cast, but a bare operand has no such context.)
+            distance = f"embedding {op} %s::vector"
+            nearest = (
+                f"SELECT doc_id, text, metadata, {distance} AS dist FROM {self._tbl} "
+            )
+            rows = self._conn.execute(
+                f"{nearest}ORDER BY dist LIMIT %s", [vector, fetch]
+            ).fetchall()
+            if filter and len(rows) < fetch:
+                # An HNSW scan stops at hnsw.ef_search rows (40 by default), so this
+                # may not be the whole table. ``+ 0`` keeps the index out of it.
+                rows = self._conn.execute(
+                    f"{nearest}ORDER BY ({distance}) + 0 LIMIT %s",
+                    [vector, vector, fetch],
+                ).fetchall()
+            results = [
+                {
+                    "id": doc_id,
+                    "text": text or "",
+                    "score": score_from_distance(dist, self.metric),
+                    "metadata": (
+                        metadata
+                        if isinstance(metadata, dict)
+                        else json.loads(metadata or "{}")
+                    ),
+                }
+                for doc_id, text, metadata, dist in rows
+            ]
+            return results
+
+        return filtered_search(candidates, filter, limit=limit)
 
 
 # --------------------------------------------------------------------------- #

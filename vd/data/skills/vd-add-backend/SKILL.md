@@ -80,8 +80,9 @@ class <Name>Client(AbstractClient):
      auto-rejected with `UnsupportedFilterError`.
    - Native filtering is absent or weaker: leave `supported_filter_operators`
      at the default (full language) and filter **client-side** with
-     `apply_client_filter` + `overfetch_limit` from `vd/backends/_helpers.py`
-     (see `faiss.py`).
+     `filtered_search` from `vd/backends/_helpers.py` (see `faiss.py`): it
+     fetches more candidates until the page is full. Pass `most=` when the
+     engine limits how many hits one query returns.
 6. **Static indexes:** if the index cannot accept incremental writes, set
    `supports_incremental_writes = False` — `AbstractCollection` then raises
    `StaticIndexError` on write for you.
